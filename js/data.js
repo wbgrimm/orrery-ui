@@ -17,10 +17,10 @@ ORRERY.components = [
     note: 'Track width taken from the shutter slit, 1:4.'
   },
   {
-    id: 'checkbox', n: '03', name: 'Checkbox', object: 'Pin in the ceiling chart', job: 'Mark any number of things, each on its own.',
+    id: 'checkbox', n: '03', name: 'Checkbox', object: 'Star pins in the ceiling chart', job: 'Mark any number of things, each on its own.',
     room: 'library', where: 'the library', rest: 'empty', act: 'pinned',
     states: [['empty', 'unchecked · empty hole'], ['pinned', 'checked · pinned'], ['half', 'indeterminate · half-in']],
-    specs: [['hole', '16px'], ['group', 'independent'], ['half-in', 'nebulae only'], ['undo', 'pull the pin']],
+    specs: [['group', 'independent pins'], ['maximum', '6 pins'], ['lines', 'trace in the order pinned'], ['half-in', 'nebulae, until seen'], ['undo', 'pull the pin']],
     note: 'The indeterminate pin is for nebulae. Some things are only half seen.'
   },
   {
@@ -40,8 +40,8 @@ ORRERY.components = [
   {
     id: 'input', n: '06', name: 'Text input', object: 'Typewriter', job: 'Put your own words in.',
     room: 'library', where: 'the library', rest: 'empty', act: 'typing',
-    states: [['empty', 'placeholder'], ['typing', 'focus · paper fed in'], ['jammed', 'error · ribbon jams']],
-    specs: [['caret', 'a star, blinks 1.2s'], ['max length', '10'], ['case', 'upper'], ['submit', 'return files the card']],
+    states: [['nopaper', 'disabled · no paper'], ['empty', 'placeholder'], ['typing', 'focus · typing'], ['jammed', 'error · ribbon jams']],
+    specs: [['enabled', 'when the chart has 6 pins'], ['caret', 'a star, blinks 1.2s'], ['max length', '10'], ['submit', 'return hangs a poster']],
     note: 'Caret blink: 1.2s, the period of a variable star the keeper tracked.'
   },
   {

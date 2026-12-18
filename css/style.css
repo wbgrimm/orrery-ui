@@ -308,6 +308,10 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 .caret { animation: breathe 1.2s ease-in-out infinite; }
 @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+/* the typewriter's paper only rises in once the constellation is complete */
+.paper-slot { transform: translateY(70px); opacity: 0; transition: transform .8s cubic-bezier(.33,1,.68,1), opacity .5s ease; }
+.paper-slot.fed { transform: none; opacity: 1; }
+.paper-slot.fed.filed { transform: translateY(-60px); opacity: 0; }
 .filed { transition: transform .7s cubic-bezier(.5,0,.75,0), opacity .7s ease-in; transform: translateY(60px); opacity: 0; }
 .jam { animation: shake .45s cubic-bezier(.36,.07,.19,.97); }
 @keyframes shake { 20%, 80% { transform: translateX(-2px); } 40%, 60% { transform: translateX(4px); } 50% { transform: translateX(-4px); } }

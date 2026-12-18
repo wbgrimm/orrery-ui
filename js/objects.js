@@ -97,10 +97,10 @@ window.ORRERY = window.ORRERY || {};
 
     // 06 TEXT INPUT — the typewriter
     input(state = 'empty') {
-      const text = state === 'typing' ? 'VEG' : state === 'jammed' ? 'ANDROMEDA!' : '';
-      const jam = state === 'jammed';
+      const text = state === 'typing' ? 'LYR' : state === 'jammed' ? 'ANDROMEDA!' : '';
+      const jam = state === 'jammed', none = state === 'nopaper';
       return svg(`
-        <g ${jam ? 'transform="translate(4 0)"' : ''}>
+        <g ${jam ? 'transform="translate(4 0)"' : ''} ${none ? 'display="none"' : ''}>
           <rect x="68" y="14" width="64" height="70" class="bgf"/><rect x="68" y="14" width="64" height="70"/>
           ${T(74, 28, 'NAME:', 'class="lbl"')}
           ${state === 'empty' ? T(74, 52, 'UNNAMED', 'class="lbl" opacity=".45"') : T(74, 52, text, 'class="lbl"')}
@@ -109,7 +109,8 @@ window.ORRERY = window.ORRERY || {};
         <rect x="50" y="82" width="100" height="10" class="bgf"/><rect x="50" y="82" width="100" height="10"/>
         <rect x="44" y="92" width="112" height="40" class="bgf"/><rect x="44" y="92" width="112" height="40"/>
         ${[0, 1].map(r => Array.from({ length: 7 }, (_, k) => `<circle cx="${58 + k * 14 + r * 4}" cy="${104 + r * 13}" r="3.2"/>`).join('')).join('')}
-        ${T(100, 150, jam ? 'RIBBON JAMMED · 10 MAX' : state === 'typing' ? 'PAPER FED IN' : 'TYPEWRITER', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
+        ${none ? `<rect x="44" y="92" width="112" height="40" fill="${DITHER}" stroke="none"/>` : ''}
+        ${T(100, 150, none ? 'NO PAPER · FINISH THE CHART' : jam ? 'RIBBON JAMMED · 10 MAX' : state === 'typing' ? 'NAMING THE CONSTELLATION' : 'TYPEWRITER', 'class="lbl cap" text-anchor="middle"')}`);
     },
 
     // 07 SELECT — the card catalog drawer

@@ -98,11 +98,11 @@ Each entry gives the object, how the interaction plays, how the component's **st
 - **States:** on = sky visible · off = ceiling panels · disabled = no power, the motor hums but won't move.
 - **Docs footnote:** *"Track width taken from the shutter slit, 1:4."*
 
-### 3. Checkbox → Pins in the ceiling chart
+### 3. Checkbox → Star pins in the ceiling chart
 *Library*
-- **Interaction:** five pin holes in the ceiling chart. Push a pin in to mark a star observed and it lights with its name. Any number, each on its own; pull a pin to unmark.
-- **States:** unchecked = empty hole · checked = pin pushed in, star lit · **indeterminate** = the nebula only takes a pin half-way, "half seen"
-- **Docs footnote:** *"Indeterminate glyph is a nebula. Some things are only half seen."*
+- **Interaction:** every star on the ceiling chart is a checkbox: push a pin in, pull it out, each on its own. Pins are **joined by lines in the order you place them**, so checking stars draws a constellation. **Six pins at most**; a seventh is refused.
+- **States:** unchecked = empty hole · checked = pin in, numbered in order, line runs to it · **indeterminate** = the nebula (NGC 6826) only takes a pin half-way until you've seen it through the telescope (OIII). A half pin can't join the lines.
+- **Completes:** the sixth pin finishes the constellation and feeds paper into the typewriter.
 
 ### 4. Radio group → Telescope filter wheel
 *Dome*
@@ -116,11 +116,10 @@ Each entry gives the object, how the interaction plays, how the component's **st
 - **States:** track = knob scale · thumb = knob pointer · detents = ticks on the brass ring.
 - **Docs footnote:** *"12 steps: one per full turn of the focus knob."*
 
-### 6. Text input → Typewriter (naming a star)
+### 6. Text input → Typewriter (naming your constellation)
 *Library*
-- **Interaction:** a typewriter beside an unnamed entry in the catalog. Type a name and the carriage moves. Return files the card, and the name appears on the ceiling chart beside a new star.
-- **States:** empty = blank card + placeholder "UNNAMED" · focus = paper fed in · caret = a blinking star · error = the ribbon jams (e.g. name too long).
-- **Docs footnote:** *"Caret blink: 1.2s, the period of a variable star the keeper tracked."*
+- **Interaction:** the typewriter has **no paper (disabled)** until the ceiling chart holds a finished six-pin constellation. Then paper rises in: type a name (10 letters max) and press Return. The constellation and its name are **framed as a poster on the library wall** (saved across reloads), and the chart clears for another; a new poster replaces the old one. Your constellation also appears in the telescope's sky.
+- **States:** disabled = no paper · placeholder · focus = typing, a blinking star for a caret · error = the ribbon jams past 10 letters.
 
 ### 7. Select → Card catalog drawer
 *Library*
