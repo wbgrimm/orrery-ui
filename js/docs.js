@@ -41,19 +41,47 @@
     const f = found()[c.id];
     return `
     <section id="c-${c.id}" class="comp">
-      <h2><span class="num">${c.n}</span>${esc(c.name)}</h2>
-      <p class="job">${esc(c.job)}</p>
-      <div class="example" data-id="${c.id}">${examples[c.id]()}</div>
-      <div class="states">${c.states.map(([g, l]) => `<div><code>${esc(g)}</code><small>${esc(l)}</small></div>`).join('')}</div>
-      <table class="spec"><tr><th>property</th><th>value</th></tr>
-        ${c.specs.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
-      </table>
-      <p class="note ${f ? 'found' : ''}">† <span class="note-text">${esc(f ? c.note : redact(c.note))}</span>${f ? `<span class="where">recovered in ${esc(c.where)}</span>` : ''}</p>
+      <div class="sec-label"><span>${c.n} / 10 · component</span><span>${esc(c.name)}</span></div>
+      <div class="comp-grid">
+        <div class="comp-meta">
+          <div class="comp-num">${c.n}</div>
+          <h2>${esc(c.name)}</h2>
+          <p class="job">${esc(c.job)}</p>
+          <table class="spec"><tr><th>property</th><th>value</th></tr>
+            ${c.specs.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
+          </table>
+          <p class="note ${f ? 'found' : ''}"><span class="note-text">${esc(f ? c.note : redact(c.note))}</span>${f ? `<span class="where">recovered in ${esc(c.where)}</span>` : ''}</p>
+        </div>
+        <div class="comp-body">
+          <div class="example" data-id="${c.id}">${examples[c.id]()}</div>
+          <div class="states">${c.states.map(([g, l]) => `<div><code>${esc(g)}</code><small>${esc(l)}</small></div>`).join('')}</div>
+        </div>
+      </div>
     </section>`;
   }
 
+  const tile = c => `
+    <a class="tile" href="#c-${c.id}">
+      <span class="tile-top"><span>${c.n}</span><span class="dg" data-dg="${c.id}"></span></span>
+      <span class="tile-glyph">${esc(c.states[0][0])}</span>
+      <span><span class="tile-name">${esc(c.name)}</span><br><span class="tile-job">${esc(c.job)}</span></span>
+    </a>`;
+
   list.innerHTML = C.map(section).join('');
-  toc.innerHTML = C.map(c => `<a href="#c-${c.id}">${c.n} ${esc(c.name)}</a>`).join('');
+  document.getElementById('tiles').innerHTML = C.map(tile).join('');
+  toc.innerHTML = C.map(c => `<a href="#c-${c.id}" data-spy="c-${c.id}"><i></i>${c.n} ${esc(c.name)}<span class="dg" data-dg="${c.id}"></span></a>`).join('');
+
+  // ---- where am I: mark the section in view ----
+  const spyLinks = [...document.querySelectorAll('#toc [data-spy]')];
+  const spyTargets = spyLinks.map(a => document.getElementById(a.dataset.spy)).filter(Boolean);
+  function spy() {
+    const y = innerHeight * 0.35;
+    let cur = spyTargets[0];
+    for (const t of spyTargets) if (t.getBoundingClientRect().top <= y) cur = t;
+    spyLinks.forEach(a => a.classList.toggle('active', a.dataset.spy === cur.id));
+  }
+  addEventListener('scroll', spy, { passive: true });
+  spy();
 
   // ---- launching into the world ----
   function launch(id, x, y, delay) {
@@ -92,10 +120,38 @@
     }, 600);
   })();
 
+  // ---- fig. 0: a small stepped orrery ----
+  (function orrery() {
+    const el = document.getElementById('orrery');
+    if (!el) return;
+    const R = [2, 4, 6, 8], W = 37, H = 19, cx = 18, cy = 9;
+    const planets = [['o', 0, .9], ['●', 2, .45], ['o', 4, .25], ['*', 1, .12]];
+    let t = 0;
+    function draw() {
+      const g = Array.from({ length: H }, () => Array(W).fill(' '));
+      R.forEach(r => { const n = Math.max(8, Math.round(Math.PI * r * 1.7)); for (let k = 0; k < n; k++) { const a = k * 360 / n;
+        const x = Math.round(cx + r * 2 * Math.cos(a * Math.PI / 180)), y = Math.round(cy + r * Math.sin(a * Math.PI / 180));
+        if (g[y] && g[y][x] === ' ') g[y][x] = '·';
+      } });
+      g[cy][cx] = '@';
+      planets.forEach(([ch, ph, sp], i) => {
+        const a = ph + t * sp, r = R[i];
+        const x = Math.round(cx + r * 2 * Math.cos(a)), y = Math.round(cy + r * Math.sin(a));
+        if (g[y]) g[y][x] = ch;
+      });
+      el.textContent = g.map(row => row.join('')).join('\n');
+      t++;
+    }
+    draw();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(draw, 500);
+  })();
+
   // ---- counter + corner star ----
   function updateCount() {
-    const n = Object.keys(found()).length;
-    document.getElementById('count').textContent = `notes recovered: ${n}/10`;
+    const f = found(), n = Object.keys(f).length;
+    document.getElementById('count').textContent = `† ${n}/10 notes`;
+    document.querySelectorAll('#tiles [data-dg]').forEach(el => el.classList.toggle('on', !!f[el.dataset.dg]));
+    document.querySelectorAll('#toc [data-dg]').forEach(el => { el.textContent = f[el.dataset.dg] ? '†' : ''; });
     document.getElementById('corner').classList.toggle('awake', n > 0);
   }
   ORRERY.updateCount = updateCount;

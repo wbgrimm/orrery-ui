@@ -15,43 +15,62 @@
 
 <aside id="toc">
   <div class="brand">ORRERY/UI<span>v0.3</span></div>
+  <div class="count" id="count">† 0/10 notes</div>
   <nav>
-    <a href="#intro">00 Intro</a>
-    <a href="#tokens">00 Tokens</a>
+    <a href="#intro" data-spy="intro"><i></i>00 Intro</a>
+    <a href="#index" data-spy="index"><i></i>00 Index</a>
+    <a href="#tokens" data-spy="tokens"><i></i>00 Tokens</a>
     <div id="toc-list"></div>
   </nav>
-  <div class="count" id="count">notes recovered: 0/10</div>
+  <div class="toc-foot">best viewed<br>after dark</div>
 </aside>
 
 <main>
-  <section id="intro">
-    <pre class="rule">┌──────────────────────────────────────────────────────────┐
-│  ORRERY/UI                                         v0.3  │
-│  a minimal interface kit                                 │
-└──────────────────────────────────────────────────────────┘</pre>
-    <p>ORRERY/UI is a small monochrome component kit. Ten components, two colors, one typeface. It is meant to be readable in low light.</p>
-    <p>Every component below is live. Try one.</p>
-    <p class="meta">last updated: 41 nights ago · maintainer: the keeper · status: unmaintained</p>
+  <header id="intro" class="hero">
+    <div class="hero-bar">
+      <span>a minimal interface kit</span>
+      <span>v0.3 · status: unmaintained</span>
+    </div>
+    <figure class="hero-fig" aria-hidden="true">
+      <pre id="orrery"></pre>
+      <figcaption>fig. 0 · orrery, not to scale</figcaption>
+    </figure>
+    <h1 class="wordmark">ORRERY/UI</h1>
+    <div class="hero-grid">
+      <p class="lede">A small monochrome component kit, meant to be read in low light. Every component on this page is live. Try one.</p>
+      <dl class="facts">
+        <div><dt>components</dt><dd>10</dd></div>
+        <div><dt>colors</dt><dd>2</dd></div>
+        <div><dt>typefaces</dt><dd>1</dd></div>
+        <div><dt>last updated</dt><dd>41<small>nights ago</small></dd></div>
+      </dl>
+    </div>
+  </header>
+
+  <section id="index" class="band">
+    <div class="sec-label"><span>00 · Index</span><span>10 components</span></div>
+    <div class="tiles" id="tiles"></div>
   </section>
 
-  <section id="tokens">
-    <h2><span class="num">00</span> Tokens</h2>
-    <table class="spec">
-      <tr><th>token</th><th>value</th><th>use</th></tr>
-      <tr><td>--sky</td><td><span class="sw sw-sky"></span> #000</td><td>background, inverted</td></tr>
-      <tr><td>--chalk</td><td><span class="sw sw-chalk"></span> #fff</td><td>foreground, inverted</td></tr>
-      <tr><td>--plate</td><td><span class="sw sw-plate"></span> dither 25%</td><td>the only gray. never a hex.</td></tr>
-      <tr><td>--lamp</td><td><span class="sw sw-lamp"></span> 1px dashed</td><td>focus ring</td></tr>
-      <tr><td>type</td><td colspan="2">JetBrains Mono · 14/22 · 1ch grid</td></tr>
-      <tr><td>motion</td><td colspan="2">stepped. steps(n). nothing glides.</td></tr>
-    </table>
+  <section id="tokens" class="band night">
+    <div class="sec-label"><span>00 · Tokens</span><span>two colors, one typeface, no grays</span></div>
+    <div class="swatches">
+      <div class="swatch"><div class="chip chip-sky"></div><b>--sky</b><span>#000</span><small>background, inverted</small></div>
+      <div class="swatch"><div class="chip chip-chalk"></div><b>--chalk</b><span>#fff</span><small>foreground, inverted</small></div>
+      <div class="swatch"><div class="chip chip-plate"></div><b>--plate</b><span>dither 25%</span><small>the only gray. never a hex.</small></div>
+      <div class="swatch"><div class="chip chip-lamp"></div><b>--lamp</b><span>1px dashed</span><small>focus ring</small></div>
+    </div>
+    <div class="specimens">
+      <div class="specimen"><div class="aa">Aa</div><b>type</b><span>JetBrains Mono</span><small>11 · 14 · 22 · 44 · 88 / 22px baseline / 1ch grid</small></div>
+      <div class="specimen"><div class="steps" aria-hidden="true"></div><b>motion</b><span>steps(n)</span><small>stepped. nothing glides.</small></div>
+    </div>
   </section>
 
   <div id="components"></div>
 
   <footer>
-    <pre>────────────────────────────────────────────────────────────
-© the keeper · maintained irregularly · best viewed after dark</pre>
+    <span>© the keeper · maintained irregularly</span>
+    <span>best viewed after dark</span>
   </footer>
 </main>
 
