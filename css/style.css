@@ -173,12 +173,38 @@ table.spec { border-collapse: collapse; width: 100%; margin-bottom: var(--t4); }
 
 .states { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-left: 1px solid var(--ink); }
 .states div { border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 11px 1ch; display: flex; flex-direction: column-reverse; gap: 11px; }
+.states small { min-height: 32px; }
 .states code { font: inherit; white-space: pre; }
 .states small { font-size: var(--t1); text-transform: uppercase; letter-spacing: .08em; }
 
 footer { display: flex; justify-content: space-between; border-top: 1px solid var(--ink); padding: 5px 0 var(--t4); font-size: var(--t1); text-transform: uppercase; letter-spacing: .08em; }
 
-/* ---------- live components ---------- */
+/* ---------- the objects (docs side: ink on paper) ---------- */
+.obj-svg { display: block; width: 100%; height: 100%; overflow: visible;
+  stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: square; }
+.obj-svg text { fill: currentColor; stroke: none; font-family: var(--mono); font-size: 13px; }
+.obj-svg .lbl { font-size: 9px; letter-spacing: .06em; }
+.obj-svg .bgf { fill: var(--paper); }
+.obj-svg .inkf { fill: currentColor; }
+.obj-svg .caret { animation: blink 1.2s linear infinite; }
+.obj-svg .arm-d { transform-box: view-box; transform-origin: 100px 100px; transition: transform .34s steps(4); }
+.obj-svg .arm-d.tremble { animation: tremble-d .18s steps(2) infinite; }
+@keyframes tremble-d { 0% { transform: rotate(-33deg); } 100% { transform: rotate(-27deg); } }
+
+.example { cursor: pointer; }
+.example .obj-svg { height: 280px; width: auto; max-width: 100%; }
+.example > .obj-svg { background: none; box-shadow: none; }
+.state-art .cap, .tile-art .cap { display: none; }
+.example .cap { paint-order: stroke; stroke: var(--paper); stroke-width: 8px; stroke-linejoin: round; }
+.example:hover::after { content: "use it →"; }
+.state-art { display: block; height: 118px; }
+.state-art .obj-svg { height: 118px; width: auto; max-width: 100%; margin: 0 auto; }
+.tile-art { align-self: center; justify-self: center; height: 78px; width: 100%; }
+.tile-art .obj-svg { height: 78px; width: auto; max-width: 100%; margin: 0 auto; }
+.tile:hover .obj-svg .bgf { fill: var(--ink); }
+.obj-name { margin: 0; font-size: var(--t1); text-transform: uppercase; letter-spacing: .08em; }
+
+/* ---------- live components (retired ascii widgets) ---------- */
 .ds-btn, .ds-toggle, .ds-opt, .ds-select {
   font: inherit; color: var(--ink); background: var(--paper); border: 0; padding: 0; cursor: pointer; white-space: pre;
 }
@@ -297,8 +323,8 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #world .obj text, #world text.obj { fill: var(--signal); }
 #world .obj .solid { fill: var(--signal); }
 #world .obj text.star-lit { fill: var(--chalk); }
-/* disabled objects lose the signal: white, dashed */
-#world .obj.disabled { stroke: var(--chalk); stroke-dasharray: 3 4; }
+/* disabled objects lose the signal: they go white */
+#world .obj.disabled { stroke: var(--chalk); }
 #world .obj.disabled text { fill: var(--chalk); }
 #world .obj.disabled .solid { fill: var(--sky); }
 #world .dagger { fill: var(--signal); font-size: 22px; animation: rise 2.6s steps(13) forwards; }

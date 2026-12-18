@@ -3,73 +3,73 @@ window.ORRERY = window.ORRERY || {};
 
 ORRERY.components = [
   {
-    id: 'button', n: '01', name: 'Button', job: 'Do one thing, right now.',
-    room: 'shed', where: 'the generator shed', token: '[ START ]',
-    states: [['[ START ]', 'default'], ['[>START<]', 'hover'], ['[█START█]', 'active'], ['[ ░░░░░ ]', 'disabled']],
-    specs: [['height', '1 row + 1px border'], ['padding', '0 1ch'], ['press', '340ms'], ['label', 'uppercase, verb']],
+    id: 'button', n: '01', name: 'Button', object: 'Generator start lever', job: 'Do one thing, right now.',
+    room: 'shed', where: 'the generator shed', rest: 'idle', act: 'pressed',
+    states: [['idle', 'default'], ['hover', 'hover · trembles'], ['pressed', 'active · 340ms'], ['locked', 'disabled · padlocked']],
+    specs: [['throw', '150°'], ['press', '340ms, then springs back'], ['action', 'starts the generator'], ['disabled', 'padlock while running']],
     note: "Press duration matched to the generator's catch: 340ms."
   },
   {
-    id: 'toggle', n: '02', name: 'Toggle', job: 'Flip between two states that stay put.',
-    room: 'dome', where: 'the dome', token: '[····●] on',
-    states: [['[○····] off', 'off'], ['[····●] on', 'on'], ['[░░░░░]', 'disabled']],
-    specs: [['track', '6ch'], ['travel', '4ch'], ['ratio', '1:4'], ['transition', 'steps(4)']],
+    id: 'toggle', n: '02', name: 'Toggle', object: 'Dome shutter switch', job: 'Flip between two states that stay put.',
+    room: 'dome', where: 'the dome', rest: 'off', act: 'on',
+    states: [['off', 'off · closed'], ['on', 'on · open'], ['disabled', 'disabled · no power']],
+    specs: [['positions', '2 (O / C)'], ['holds', 'until flipped again'], ['travel', 'steps(4)'], ['needs', 'generator power']],
     note: 'Track width taken from the shutter slit, 1:4.'
   },
   {
-    id: 'checkbox', n: '03', name: 'Checkbox', job: 'Mark any number of things, each on its own.',
-    room: 'library', where: 'the library', token: '[x] Vega',
-    states: [['[ ]', 'unchecked'], ['[x]', 'checked'], ['[~]', 'indeterminate'], ['[░]', 'disabled']],
-    specs: [['box', '3ch'], ['gap', '1ch'], ['group', 'independent']],
-    note: 'The indeterminate glyph is a nebula. Some things are only half seen.'
+    id: 'checkbox', n: '03', name: 'Checkbox', object: 'Pin in the ceiling chart', job: 'Mark any number of things, each on its own.',
+    room: 'library', where: 'the library', rest: 'empty', act: 'pinned',
+    states: [['empty', 'unchecked · empty hole'], ['pinned', 'checked · pinned'], ['half', 'indeterminate · half-in']],
+    specs: [['hole', '16px'], ['group', 'independent'], ['half-in', 'nebulae only'], ['undo', 'pull the pin']],
+    note: 'The indeterminate pin is for nebulae. Some things are only half seen.'
   },
   {
-    id: 'radio', n: '04', name: 'Radio group', job: 'Pick exactly one from a visible set.',
-    room: 'dome', where: 'the dome', token: '(•) Red',
-    states: [['( )', 'unselected'], ['(•)', 'selected'], ['(░)', 'disabled']],
-    specs: [['glyph', '3ch, round'], ['group', 'exactly one'], ['keys', '← → to move']],
+    id: 'radio', n: '04', name: 'Radio group', object: 'Telescope filter wheel', job: 'Pick exactly one from a visible set.',
+    room: 'dome', where: 'the dome', rest: 'clear', act: 'red',
+    states: [['clear', 'selected · clear'], ['red', 'selected · red'], ['locked', 'disabled · no power']],
+    specs: [['lenses', '4'], ['seated', 'exactly one, at the top'], ['marker', 'v over the eyepiece'], ['needs', 'generator power']],
     note: 'Radios are round because the lenses were.'
   },
   {
-    id: 'slider', n: '05', name: 'Slider', job: 'Pick a value along a continuous range.',
-    room: 'dome', where: 'the dome', token: '|──────●────|',
-    states: [['|──●───────|', 'low'], ['|───────●──|', 'high'], ['|░░░░░░░░░░|', 'disabled']],
-    specs: [['track', '24ch'], ['steps', '12'], ['thumb', '1ch']],
+    id: 'slider', n: '05', name: 'Slider', object: 'Focus knob', job: 'Pick a value along a continuous range.',
+    room: 'dome', where: 'the dome', rest: 'low', act: 'sharp',
+    states: [['low', '03 / 12 · soft'], ['sharp', '08 / 12 · sharp'], ['high', '11 / 12 · soft']],
+    specs: [['steps', '12'], ['input', 'drag or scroll'], ['readout', 'the eyepiece']],
     note: '12 steps: one per full turn of the focus knob.'
   },
   {
-    id: 'input', n: '06', name: 'Text input', job: 'Put your own words in.',
-    room: 'library', where: 'the library', token: '> NAME_',
-    states: [['> UNNAMED', 'placeholder'], ['> VEG█', 'focus'], ['> ????????!', 'error']],
-    specs: [['caret blink', '1.2s'], ['max length', '10 chars'], ['case', 'upper']],
+    id: 'input', n: '06', name: 'Text input', object: 'Typewriter', job: 'Put your own words in.',
+    room: 'library', where: 'the library', rest: 'empty', act: 'typing',
+    states: [['empty', 'placeholder'], ['typing', 'focus · paper fed in'], ['jammed', 'error · ribbon jams']],
+    specs: [['caret', 'a star, blinks 1.2s'], ['max length', '10'], ['case', 'upper'], ['submit', 'return files the card']],
     note: 'Caret blink: 1.2s, the period of a variable star the keeper tracked.'
   },
   {
-    id: 'select', n: '07', name: 'Select', job: "Pick one from a set that's hidden until opened.",
-    room: 'library', where: 'the library', token: '[ MESSIER ▾ ]',
-    states: [['[ MESSIER ▾ ]', 'closed'], ['[ MESSIER ▴ ]', 'open'], ['[ ░░░░░░░ ▾ ]', 'disabled']],
-    specs: [['max height', '4 options'], ['open', 'click or ↓'], ['option', '1 row']],
+    id: 'select', n: '07', name: 'Select', object: 'Card catalog drawer', job: "Pick one from a set that's hidden until opened.",
+    room: 'library', where: 'the library', rest: 'closed', act: 'open',
+    states: [['closed', 'closed · shows value'], ['open', 'open · cards fan up']],
+    specs: [['options', 'up to 4 cards'], ['value', 'label on the drawer'], ['close', 'pick a card']],
     note: 'Max list height: one drawer.'
   },
   {
-    id: 'tooltip', n: '08', name: 'Tooltip', job: 'Show a little information when you get close.',
-    room: 'roof', where: 'the roof', token: '┌ Lyra ┐',
-    states: [['Lyra', 'resting'], ['Lyra ┌ α Lyrae ┐', 'shown']],
-    specs: [['delay', '400ms'], ['offset', '1 row'], ['dismiss', 'on leave']],
+    id: 'tooltip', n: '08', name: 'Tooltip', object: 'Constellation', job: 'Show a little information when you get close.',
+    room: 'roof', where: 'the roof', rest: 'resting', act: 'shown',
+    states: [['resting', 'resting'], ['shown', 'shown · lines + name']],
+    specs: [['delay', '400ms'], ['radius', '50px'], ['dismiss', 'move away']],
     note: 'Hover delay 400ms: about how long it takes your eyes to adjust to the dark.'
   },
   {
-    id: 'modal', n: '09', name: 'Modal', job: 'Stop everything until you answer.',
-    room: 'roof', where: 'the roof', token: '[ OBSERVE ]',
-    states: [['░░[ ? ]░░', 'open'], ['[ ESC ]', 'dismiss']],
-    specs: [['overlay', '0.86'], ['focus', 'trapped'], ['escape', 'Esc closes']],
+    id: 'modal', n: '09', name: 'Modal', object: 'Eclipse', job: 'Stop everything until you answer.',
+    room: 'roof', where: 'the roof', rest: 'full', act: 'totality',
+    states: [['full', 'closed'], ['totality', 'open · everything stops'], ['observe', 'answer · smoked glass'], ['eyes', 'dismiss · eyes closed (esc)']],
+    specs: [['overlay', '0.86'], ['focus', 'trapped'], ['answer', 'raise glass / close eyes'], ['escape', 'Esc closes your eyes']],
     note: 'Overlay opacity 0.86: totality.'
   },
   {
-    id: 'progress', n: '10', name: 'Progress bar', job: 'Show how far along something is.',
-    room: 'darkroom', where: 'the darkroom', token: '[##########]',
-    states: [['[####······]', 'determinate'], ['[·~≈~·~≈~··]', 'indeterminate'], ['[##########]', 'complete']],
-    specs: [['cells', '20'], ['fill', 'by row'], ['label', 'percent, right']],
+    id: 'progress', n: '10', name: 'Progress bar', object: 'Photographic plate', job: 'Show how far along something is.',
+    room: 'darkroom', where: 'the darkroom', rest: 'half', act: 'swirl',
+    states: [['swirl', 'indeterminate'], ['half', 'determinate · 4/8'], ['done', 'complete']],
+    specs: [['fill', 'by row, top down'], ['step', 'one row at a time'], ['indeterminate', 'developer swirls']],
     note: 'Progress fills by row, the way the plates developed.'
   }
 ];

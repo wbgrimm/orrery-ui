@@ -7,11 +7,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 
 <div id="corner" aria-hidden="true">*</div>
+
+<!-- shared patterns for the object drawings: the only gray is dither -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="d-dither" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="1.2" height="1.2" fill="#000"/></pattern>
+    <pattern id="d-hatch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5 L5 0" stroke="#000" stroke-width=".8"/></pattern>
+  </defs>
+</svg>
 
 <aside id="toc">
   <div class="brand">ORRERY/UI<span>v0.3</span></div>
@@ -69,8 +77,9 @@
   <input id="tw" type="text" autocomplete="off" spellcheck="false" aria-label="typewriter">
 </div>
 
-<script src="js/data.js?v=7"></script>
-<script src="js/world.js?v=7"></script>
-<script src="js/docs.js?v=7"></script>
+<script src="js/data.js?v=9"></script>
+<script src="js/objects.js?v=9"></script>
+<script src="js/world.js?v=9"></script>
+<script src="js/docs.js?v=9"></script>
 </body>
 </html>

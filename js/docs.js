@@ -10,42 +10,18 @@
   const found = () => store.get('found', {});
   const redact = s => s.replace(/[^ ]/g, '·');
 
-  // ---- live examples ----
-  const examples = {
-    button: () => `<button class="ds-btn" data-act>[ START ]</button>
-                   <button class="ds-btn" disabled>[ START ]</button>`,
-    toggle: () => `<button class="ds-toggle" role="switch" aria-checked="false" data-act>[○····] off</button>`,
-    checkbox: () => ['Vega', 'Deneb', 'Altair'].map(s =>
-      `<button class="ds-opt" role="checkbox" aria-checked="false" data-act>[ ] ${s}</button>`).join(''),
-    radio: () => ['Clear', 'Red', 'OIII'].map((s, i) =>
-      `<button class="ds-opt" role="radio" aria-checked="${i === 0}" data-act data-label="${s}">${i === 0 ? '(•)' : '( )'} ${s}</button>`).join(''),
-    slider: () => `<input class="ds-range" type="range" min="0" max="11" value="3" data-act aria-label="focus"><span class="out">03/12</span>`,
-    input: () => `<span class="ds-input-wrap">&gt; <input class="ds-input" placeholder="UNNAMED" maxlength="10" data-act aria-label="name"></span>`,
-    select: () => `<button class="ds-select" aria-haspopup="listbox" data-act>[ MESSIER ▾ ]</button>`,
-    tooltip: () => `<span>Constellation: <span class="ds-tip" tabindex="0" data-tip="α Lyrae · Vega" data-act>Lyra</span></span>`,
-    modal: () => `<button class="ds-btn" data-act>[ open dialog ]</button>`,
-    progress: () => `<span class="ds-progress" data-act role="progressbar" aria-valuenow="40">[########············]  40%</span>`
-  };
-
-  // small local reactions before the page turns over
-  const react = {
-    toggle(el) { const on = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', on); el.textContent = on ? '[····●] on' : '[○····] off'; },
-    checkbox(el) { const on = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', on); el.textContent = (on ? '[x] ' : '[ ] ') + el.textContent.slice(4); },
-    radio(el) {
-      el.parentNode.querySelectorAll('[role=radio]').forEach(r => { r.setAttribute('aria-checked', r === el); r.textContent = (r === el ? '(•) ' : '( ) ') + r.dataset.label; });
-    },
-    select(el) { el.textContent = '[ MESSIER ▴ ]'; }
-  };
+  const draw = ORRERY.draw;
 
   function section(c) {
     const f = found()[c.id];
     return `
     <section id="c-${c.id}" class="comp">
-      <div class="sec-label"><span>${c.n} / 10 · component</span><span>${esc(c.name)}</span></div>
+      <div class="sec-label"><span>${c.n} / 10 · component</span><span>${esc(c.object)}</span></div>
       <div class="comp-grid">
         <div class="comp-meta">
           <div class="comp-num">${c.n}</div>
           <h2>${esc(c.name)}</h2>
+          <p class="obj-name">${esc(c.object)}</p>
           <p class="job">${esc(c.job)}</p>
           <table class="spec"><tr><th>property</th><th>value</th></tr>
             ${c.specs.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
@@ -53,8 +29,8 @@
           <p class="note ${f ? 'found' : ''}"><span class="note-text">${esc(f ? c.note : redact(c.note))}</span>${f ? `<span class="where">recovered in ${esc(c.where)}</span>` : ''}</p>
         </div>
         <div class="comp-body">
-          <div class="example" data-id="${c.id}">${examples[c.id]()}</div>
-          <div class="states">${c.states.map(([g, l]) => `<div><code>${esc(g)}</code><small>${esc(l)}</small></div>`).join('')}</div>
+          <div class="example" data-id="${c.id}" role="button" tabindex="0" aria-label="${esc(c.object)}: use it">${draw[c.id](c.rest)}</div>
+          <div class="states">${c.states.map(([k, l]) => `<div><span class="state-art">${draw[c.id](k)}</span><small>${esc(l)}</small></div>`).join('')}</div>
         </div>
       </div>
     </section>`;
@@ -63,7 +39,7 @@
   const tile = c => `
     <a class="tile" href="#c-${c.id}">
       <span class="tile-top"><span>${c.n}</span><span class="dg" data-dg="${c.id}"></span></span>
-      <span class="tile-glyph">${esc(c.states[0][0])}</span>
+      <span class="tile-art">${draw[c.id](c.rest)}</span>
       <span class="tile-name">${esc(c.name)}</span>
     </a>`;
 
@@ -83,7 +59,7 @@
   addEventListener('scroll', spy, { passive: true });
   spy();
 
-  // ---- launching into the world ----
+  // ---- using a live object: it reacts, then the page turns over into the world ----
   function launch(id, x, y, delay) {
     if (launching) return;
     launching = true;
@@ -91,34 +67,22 @@
   }
 
   list.querySelectorAll('.example').forEach(box => {
-    const id = box.dataset.id;
-    box.addEventListener('click', e => {
-      const el = e.target.closest('[data-act]');
-      if (!el) return;
-      if (react[id]) react[id](el);
-      launch(id, e.clientX, e.clientY, id === 'input' ? 700 : 380);
+    const c = ORRERY.byId[box.dataset.id];
+    const show = k => { box.innerHTML = draw[c.id](k); };
+    // hover shows the object's hover state where it has one
+    const hoverKey = c.states.find(([k]) => k === 'hover') ? 'hover' : (c.id === 'tooltip' ? 'shown' : null);
+    if (hoverKey) {
+      box.addEventListener('pointerenter', () => { if (!launching) show(hoverKey); });
+      box.addEventListener('pointerleave', () => { if (!launching) show(c.rest); });
+    }
+    function use(x, y) { show(c.act); launch(c.id, x, y, 520); }
+    box.addEventListener('click', e => use(e.clientX, e.clientY));
+    box.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      const r = box.getBoundingClientRect(); use(r.left + r.width / 2, r.top + r.height / 2);
     });
-    if (id === 'slider') {
-      const r = box.querySelector('input'), out = box.querySelector('.out');
-      r.addEventListener('input', () => { out.textContent = String(+r.value + 1).padStart(2, '0') + '/12'; });
-    }
-    if (id === 'input') {
-      box.querySelector('input').addEventListener('keydown', e => {
-        if (e.key === 'Enter') { const rc = e.target.getBoundingClientRect(); launch(id, rc.left, rc.top, 100); }
-      });
-    }
   });
-
-  // the progress bar quietly runs, as if waiting for something
-  (function loopProgress() {
-    const el = list.querySelector('.ds-progress');
-    let v = 8;
-    setInterval(() => {
-      v = (v + 1) % 21;
-      el.textContent = '[' + '#'.repeat(v) + '·'.repeat(20 - v) + ']  ' + String(v * 5).padStart(3, ' ') + '%';
-      el.setAttribute('aria-valuenow', v * 5);
-    }, 600);
-  })();
 
   // ---- the orrery: a tilted, layered system anchored right of the wordmark ----
   // back layer: far half of every ring, the sun, far planets (sits behind the title)
@@ -224,6 +188,8 @@
   // ---- coming back from the world ----
   ORRERY.onReturn = function (id) {
     updateCount();
+    // put every live object back at rest
+    list.querySelectorAll('.example').forEach(b => { b.innerHTML = draw[b.dataset.id](ORRERY.byId[b.dataset.id].rest); });
     if (!id) return;
     // notes found elsewhere on this trip appear quietly
     const f = found();
