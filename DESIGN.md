@@ -146,7 +146,7 @@ Each entry gives the object, how the interaction plays, how the component's **st
 ### 9. Modal → Eclipse
 *Roof (seen from the dome too, if the shutter is open)*
 - **Interaction:** click the moon. The earth's shadow slides across it and everything else goes dark; nothing else can be touched. You answer by acting, and the two answers are **confirm and cancel**:
-  - **Confirm: raise the smoked glass.** You watch the corona, and the camera on the weather mast catches it: **a plate of the eclipse is exposed** and waits in the darkroom.
+  - **Confirm: raise the smoked glass.** You watch the corona, and the plate camera on the roof catches it: **a plate of the eclipse is exposed** and waits in the darkroom.
   - **Cancel: close your eyes** (or Esc). It passes without you, and nothing is kept.
 - **States:** overlay = totality · focus trap = you can't leave the corona · confirm keeps a record · cancel dismisses.
 - **Docs footnote:** *"Overlay opacity 0.86: totality."*
@@ -156,8 +156,9 @@ Each entry gives the object, how the interaction plays, how the component's **st
 - **Interaction:** what you do around the observatory **exposes plates**: confirming the eclipse, stepping back from the telescope (a plate of the view you were pointed at), naming a constellation. They wait in the darkroom's rack, labeled (ECLIPSE, SKY VIEW, your constellation's name). Slide one into the developer:
   - **Indeterminate:** the developer swirls while nothing has shown yet.
   - **Determinate:** the actual image comes up one row at a time in ASCII: the eclipse's black disc and corona, the real stars from the telescope's view (as sharp as they were, your caught stars marked ✦), or your constellation's closed shape.
-  - **Complete:** the plate goes up on the drying line.
-- **States:** disabled = the rack is empty ("no exposed plates. expose something first") · indeterminate · determinate · complete.
+  - **Complete:** the plate goes up on the drying line, wet. It dries over 30 seconds, even while you're in other rooms; the dither fades and the drips stop. A wet plate can't be touched ("still wet. about N more seconds"). A dry one can be taken down and read on the **light box**: the full image, plus what it records. Click or Esc hangs it back.
+- **Roof plate camera:** photographs the sky over the dome as it stands. Caught stars are marked ✦, uncaught ones faint, and the plate is labeled with your count (SKY 05/12). On the light box, a sky plate lists the names you'd found when you took it. Sky plates accumulate on the line (up to six, oldest down first), so you can line up your progress through the telescope game; other kinds replace their own.
+- **States:** disabled = the rack is empty, or a plate is still wet ("no exposed plates. expose something first") · indeterminate · determinate · complete.
 - **Docs footnote:** *"Progress fills by row, the way the plates developed."*
 
 ---

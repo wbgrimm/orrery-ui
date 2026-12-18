@@ -64,7 +64,7 @@
   function clearRoom() {
     timers.forEach(clearTimeout); timers = [];
     cleanups.forEach(f => f()); cleanups = [];
-    S.keyTrap = null;
+    S.keyTrap = null; S.trap = null;
     const sc = document.getElementById('scope'); if (sc) sc.remove();
     tw.blur();
   }
@@ -594,7 +594,9 @@
   // ---------- photographic plates ----------
   // things you do expose plates (the eclipse, a telescope view, a constellation); the darkroom develops them.
   S.exposed = {};    // kind → { kind, label, data }  (one waiting plate per kind; a newer exposure replaces it)
-  S.dry = [];        // developed plates hanging on the line
+  S.dry = [];        // developed plates on the line: { id, kind, label, short, rows, data, t0 }
+  const DRY_MS = 30000, LINE_MAX = 6;
+  let plateSeq = 0;
   function expose(kind, label, data) { S.exposed[kind] = { kind, label, data }; }
   const PCOLS = 26, PROWS = 14;
   function plateRows(p) {
@@ -611,6 +613,16 @@
         else if (d < (ray ? 78 : 56)) g[r][c] = rr() > .55 ? '.' : (rr() > .7 ? '+' : ' ');
         else if (rr() > .97) g[r][c] = '·';
       }
+    } else if (p.kind === 'sky') {
+      // the roof's sky: every named star where it sits overhead, the caught ones burning, the rest faint
+      const rr = rng(777);
+      for (let k = 0; k < 40; k++) set(rr() * PCOLS, rr() * PROWS, rr() > .5 ? '·' : ' ');
+      const pts = NAMED.map(roofAt), xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+      NAMED.forEach((st, i) => {
+        const [x, y] = pts[i];
+        set(2 + (x - x0) / w * (PCOLS - 5), 1 + (y - y0) / h * (PROWS - 3), p.data.caught.includes(st.n) ? '✦' : '.');
+      });
     } else if (p.kind === 'view') {
       // the stars the telescope was pointed at, as sharp as they were
       const { x: vx, y: vy, focus } = p.data;
@@ -1123,7 +1135,9 @@
     // ------------------------------------------------ DARKROOM
     darkroom: {
       title: 'DARKROOM',
-      arrive: () => Object.keys(S.exposed).length
+      arrive: () => S.dry.some(d => Date.now() - d.t0 < DRY_MS)
+        ? 'a single safelight. plates are still drying on the line.'
+        : Object.keys(S.exposed).length
         ? 'a single safelight. ' + (Object.keys(S.exposed).length === 1 ? 'one exposed plate waits' : Object.keys(S.exposed).length + ' exposed plates wait') + ' in the rack.'
         : 'a single safelight. the plate rack is empty: nothing has been exposed yet.',
       draw() {
@@ -1134,14 +1148,14 @@
         <circle cx="480" cy="92" r="70" fill="url(#dots2)" class="glow" stroke="none"/>
         <path d="M120 380 H840 M140 380 V520 M820 380 V520"/>
         <!-- the drying line -->
-        <path d="M610 110 H910" stroke-width="1"/>
-        ${T(612, 102, 'DRYING', 'class="tiny"')}
+        <path d="M596 110 H940" stroke-width="1"/>
+        ${T(598, 102, 'DRYING LINE', 'class="tiny"')}
         <g id="line"></g>
         <!-- the rack: one slot per exposed plate -->
         <path d="M160 300 V376 M280 300 V376" class="faint"/>
         ${T(164, 296, 'EXPOSED PLATES', 'class="tiny"')}
         <g id="rack"></g>
-        <rect id="moving" class="moving" x="170" y="300" width="100" height="18" fill="#000" opacity="0" pointer-events="none"/>
+        <rect id="moving" class="moving" x="170" y="300" width="100" height="16" fill="#000" opacity="0" pointer-events="none"/>
         <rect x="390" y="355" width="180" height="25" fill="#000"/>
         ${T(398, 398, 'DEVELOPER', 'class="tiny"')}
         <text id="swirl" x="480" y="372" text-anchor="middle" class="small"></text>
@@ -1150,11 +1164,12 @@
         <text id="plateName" x="372" y="124" class="tiny">PLATE</text>
         <g id="rows"></g>
         ${['DEV', 'FIX', 'STOP'].map((b, i) => `<rect x="${672 + i * 46}" y="322" width="28" height="56"/><rect x="${680 + i * 46}" y="308" width="12" height="14"/>${T(672 + i * 46, 396, b, 'class="tiny"')}`).join('')}
-        ${nav('dome', 'door to the dome', `<rect x="50" y="420" width="55" height="100"/><circle cx="95" cy="472" r="3" class="solid"/>${T(46, 410, '← DOME', 'class="small"')}`, [40, 396, 80, 124])}`;
+        ${nav('dome', 'door to the dome', `<rect x="50" y="420" width="55" height="100"/><circle cx="95" cy="472" r="3" class="solid"/>${T(46, 410, '← DOME', 'class="small"')}`, [40, 396, 80, 124])}
+        <g id="lb"></g>`;
       },
       bind() {
         let busy = false;
-        const GLYPH = { eclipse: '●', view: '✦', const: '⋆' };
+        const GLYPH = { eclipse: '●', view: '✦', const: '⋆', sky: '✧' };
         function renderRack() {
           const plates = Object.values(S.exposed);
           if (!plates.length) {
@@ -1168,20 +1183,79 @@
           }
           $('#rack').innerHTML = plates.map((p, i) => `
             <g class="hot obj slide" data-k="${p.kind}" data-label="exposed plate · ${esc(p.label.toLowerCase())} · develop it">
-              ${hit(166, 300 + i * 26, 108, 24)}
-              <rect x="170" y="${302 + i * 26}" width="100" height="18" fill="#000"/>
-              ${T(178, 315 + i * 26, p.label, 'class="tiny"')}
+              ${hit(166, 300 + i * 19, 108, 18)}
+              <rect x="170" y="${301 + i * 19}" width="100" height="16" fill="#000"/>
+              ${T(176, 313 + i * 19, p.label.slice(0, 15), 'class="tiny"')}
             </g>`).join('');
           $$('.slide').forEach(g => g.addEventListener('click', () => develop(g.dataset.k, +[...$$('.slide')].indexOf(g))));
         }
+        // the drying line: a developed plate hangs wet (dithered, dripping) and clears over DRY_MS, even while you're away.
+        // dry plates can be taken down and read on the light box; wet ones can't be touched yet.
+        const wetness = d => Math.max(0, 1 - (Date.now() - d.t0) / DRY_MS);
         function renderLine() {
-          $('#line').innerHTML = S.dry.map((p, i) => {
-            const x = 620 + i * 96;
-            return `<path d="M${x + 27} 110 V122" stroke-width="1"/><rect x="${x + 22}" y="106" width="10" height="8" class="solid"/>
-              <rect x="${x}" y="122" width="54" height="40" fill="#000"/>
-              ${T(x + 27, 148, GLYPH[p.kind], 'text-anchor="middle"')}
-              ${T(x + 27, 178, p.label, 'class="tiny" text-anchor="middle"')}`;
+          $('#line').innerHTML = S.dry.map((d, i) => {
+            const x = 604 + i * 56, w = wetness(d);
+            return `<g class="hot obj hang ${w > 0 ? 'disabled' : ''}" data-id="${d.id}" data-label="${esc(d.label.toLowerCase())} plate · ${w > 0 ? 'still wet' : 'dry · take it down'}">
+              ${hit(x - 4, 104, 52, 92)}
+              <path d="M${x + 22} 110 V120" stroke-width="1"/><rect x="${x + 18}" y="106" width="8" height="7" class="solid"/>
+              <rect x="${x}" y="120" width="44" height="38" fill="#000"/>
+              <rect class="wet" x="${x}" y="120" width="44" height="38" fill="url(#dots2)" stroke="none" opacity="${w.toFixed(2)}" style="transition:opacity 1s linear"/>
+              <path class="drip" d="M${x + 12} 160 V166 M${x + 30} 160 V170" stroke-width="1" opacity="${w > 0 ? 1 : 0}" style="transition:opacity .6s"/>
+              <rect x="${x}" y="120" width="44" height="38" fill="none"/>
+              ${T(x + 22, 145, GLYPH[d.kind], 'text-anchor="middle"')}
+              ${T(x + 22, 184, d.short, 'class="tiny" text-anchor="middle"')}
+            </g>`;
           }).join('');
+          $$('.hang').forEach(g => g.addEventListener('click', () => takeDown(+g.dataset.id)));
+        }
+        // tick: let the line dry in place without redrawing it
+        const dryTick = setInterval(() => {
+          if (!$('#line')) return clearInterval(dryTick);
+          $$('.hang').forEach(g => {
+            const d = S.dry.find(q => q.id === +g.dataset.id); if (!d) return;
+            const w = wetness(d), wasWet = g.classList.contains('disabled');
+            g.querySelector('.wet').setAttribute('opacity', w.toFixed(2));
+            if (wasWet && w === 0) {
+              g.classList.remove('disabled');
+              g.querySelector('.drip').setAttribute('opacity', 0);
+              g.dataset.label = `${d.label.toLowerCase()} plate · dry · take it down`;
+              say(`the ${d.label.toLowerCase()} plate is dry. take it down to look.`);
+            }
+          });
+        }, 1000);
+        cleanups.push(() => clearInterval(dryTick));
+
+        function takeDown(id) {
+          const d = S.dry.find(q => q.id === id); if (!d) return;
+          const w = wetness(d);
+          if (w > 0) {
+            identify('progress', 'disabled: still drying');
+            say(`still wet. about ${Math.ceil(w * DRY_MS / 1000)} more seconds.`);
+            return;
+          }
+          identify('progress', 'complete: the result can be looked at again');
+          let side;
+          if (d.kind === 'sky') {
+            const got = d.data.caught;
+            side = [{ t: `CAUGHT ${String(got.length).padStart(2, '0')}/12`, c: 'tiny' },
+              ...NAMED.map(st => got.includes(st.n) ? { t: '✦ ' + st.n, c: 'small' } : { t: '· ———', c: 'small', dim: true })];
+          } else if (d.kind === 'eclipse') side = [{ t: 'TOTALITY', c: 'tiny' }, { t: 'exposed from the roof', c: 'small' }, { t: 'through smoked glass.', c: 'small' }];
+          else if (d.kind === 'view') side = [{ t: `LAYER ${String(d.data.focus).padStart(2, '0')}`, c: 'tiny' }, { t: 'what the telescope', c: 'small' }, { t: 'was pointed at.', c: 'small' }];
+          else side = [{ t: 'CONSTELLATION', c: 'tiny' }, { t: '6 stars, loop closed.', c: 'small' }, { t: 'named by you.', c: 'small' }];
+          $('#lb').innerHTML = `<g id="lbox" style="cursor:pointer">
+            <rect x="0" y="0" width="960" height="600" fill="#000" opacity=".86" stroke="none"/>
+            <rect x="150" y="56" width="660" height="410" fill="#000"/>
+            <text x="172" y="86" class="tt-title">${esc(d.label)}</text>
+            <rect x="166" y="100" width="316" height="300" fill="none" class="faint"/>
+            <g transform="translate(174 106) scale(1.6)">${d.rows.map((r, k) => `<text x="0" y="${(k + 1) * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(r)}</text>`).join('')}</g>
+            ${side.map((l, k) => `<text x="514" y="${116 + k * 22}" class="${l.c}" ${l.dim ? 'opacity=".45"' : ''}>${esc(l.t)}</text>`).join('')}
+            ${T(480, 446, 'CLICK OR ESC TO HANG IT BACK', 'class="tiny" text-anchor="middle"')}
+          </g>`;
+          say(d.kind === 'sky' ? `the sky as it was: ${d.data.caught.length} of 12 named.` : `you hold the ${d.label.toLowerCase()} plate up to the light.`);
+          const close = () => { $('#lb').innerHTML = ''; S.keyTrap = null; S.trap = null; };
+          $('#lbox').addEventListener('click', close);
+          S.trap = 'lightbox';
+          S.keyTrap = e => { if (e.key === 'Escape') { close(); return true; } return false; };
         }
         renderRack(); renderLine();
 
@@ -1195,9 +1269,9 @@
           $('#rows').innerHTML = '';
           $('#plateName').textContent = 'PLATE · ' + p.label;
           const mv = $('#moving');
-          mv.setAttribute('y', 302 + slot * 26);
+          mv.setAttribute('y', 301 + slot * 19);
           mv.setAttribute('opacity', 1);
-          requestAnimationFrame(() => { mv.style.transform = `translate(240px, ${55 - slot * 26}px)`; });
+          requestAnimationFrame(() => { mv.style.transform = `translate(240px, ${55 - slot * 19}px)`; });
           say(`you slide the ${p.label.toLowerCase()} plate into the developer.`);
           // indeterminate: the developer swirls while the image hasn't started to show
           const sw = ['~ ≈ ~ ≈ ~', '≈ ~ ≈ ~ ≈', '· ~ ≈ ~ ·', '~ · ~ · ~'];
@@ -1216,9 +1290,12 @@
               if (row < PROWS) after(next, 280);
               else {
                 busy = false;
-                S.dry = S.dry.filter(d => d.kind !== p.kind).concat({ kind: p.kind, label: p.label }).slice(-3);
+                const short = p.kind === 'sky' ? p.data.caught.length + '/12' : p.kind === 'eclipse' ? 'ECLIPSE' : p.kind === 'view' ? 'VIEW' : p.label.slice(0, 7);
+                // sky plates accumulate so you can compare them; the others replace their own kind
+                S.dry = S.dry.filter(d => d.kind === 'sky' || d.kind !== p.kind)
+                  .concat({ id: ++plateSeq, kind: p.kind, label: p.label, short, rows, data: p.data, t0: Date.now() }).slice(-LINE_MAX);
                 renderLine();
-                say(`the plate clears: ${p.kind === 'eclipse' ? 'the black disc and its corona' : p.kind === 'view' ? 'the stars you were pointed at' : 'your constellation, ' + p.label.toLowerCase()}. it goes up on the line to dry.`);
+                say(`the plate clears: ${p.kind === 'eclipse' ? 'the black disc and its corona' : p.kind === 'view' ? 'the stars you were pointed at' : p.kind === 'sky' ? `the sky over the dome, ${p.data.caught.length} of 12 named` : 'your constellation, ' + p.label.toLowerCase()}. it goes up on the line, dripping. it needs half a minute to dry.`);
                 after(() => recover('progress', null, null), 500);
               }
             })();
@@ -1256,6 +1333,14 @@
           <g class="spin2"><path d="M830 200 H890 M860 170 V230"/><circle cx="830" cy="200" r="5"/><circle cx="890" cy="200" r="5"/><circle cx="860" cy="170" r="5"/><circle cx="860" cy="230" r="5"/></g>
           <path d="M840 248 H880 M880 242 L890 248 L880 254"/>
         </g>
+        <g id="cam" class="hot obj" data-label="plate camera · expose the sky">
+          ${hit(606, 360, 70, 112)}
+          <path d="M641 420 L618 470 M641 420 L664 470 M641 420 V470"/>
+          <rect x="622" y="396" width="38" height="24" fill="#000"/>
+          <path d="M632 396 L636 378 H646 L650 396" fill="#000"/>
+          <rect id="camFlash" x="636" y="372" width="10" height="5" class="solid" opacity="0" style="transition:opacity .5s"/>
+        </g>
+        ${T(616, 490, 'PLATE CAMERA', 'class="tiny"')}
         ${T(780, 500, 'WIND 12kn  NNE', 'class="tiny"')}
         ${T(780, 514, 'BARO 1013  ↘', 'class="tiny"')}
 
@@ -1290,6 +1375,18 @@
           if (!told) { told = true; after(() => recover('tooltip', null, null), 600); }
         }
         function hide() { $('#rtip').innerHTML = ''; }
+        // plate camera: photographs the sky overhead as it stands, so the darkroom can show your progress
+        $('#cam').addEventListener('click', e => {
+          e.stopPropagation();
+          identify('progress', 'source: exposes a plate to develop');
+          const caught = NAMED.filter(st => S.stars.has(st.n)).map(st => st.n);
+          const n = String(caught.length).padStart(2, '0');
+          expose('sky', `SKY ${n}/12`, { caught });
+          const f = $('#camFlash'); f.setAttribute('opacity', 1); after(() => f.setAttribute('opacity', 0), 250);
+          say(caught.length
+            ? `the shutter clicks. a plate of the sky, ${caught.length} of 12 named, waits in the darkroom.`
+            : 'the shutter clicks. nothing named yet, but the plate will remember that too.');
+        });
         listen(svg, 'pointermove', e => {
           if (modalOpen) return;
           const p = svgPoint(e);
@@ -1349,7 +1446,7 @@
             if (kind === 'observe') {
               $('#glass').style.transform = 'translate(105px, -190px)';
               expose('eclipse', 'ECLIPSE');
-              say('you raise the smoked glass. the corona burns white around the black disc, and the mast camera catches it: a plate waits in the darkroom.');
+              say('you raise the smoked glass. the corona burns white around the black disc, and the plate camera catches it: a plate waits in the darkroom.');
             } else {
               $('#eye').textContent = '(—)';
               $('#ovl').setAttribute('opacity', '1');
@@ -1420,7 +1517,8 @@
   }
 
   document.getElementById('daylight').addEventListener('click', e => {
-    if (S.keyTrap) { say('nothing else moves during totality. choose.'); return; }
+    if (S.trap === 'lightbox') S.keyTrap({ key: 'Escape' });
+    else if (S.keyTrap) { say('nothing else moves during totality. choose.'); return; }
     exit(S.lastUsed, e.clientX, e.clientY);
   });
   window.addEventListener('keydown', e => {
