@@ -130,11 +130,14 @@ window.ORRERY = window.ORRERY || {};
     // 08 TOOLTIP — a star over the roof; linger and a card opens with what's known about it
     tooltip(state = 'resting') {
       const on = state === 'shown';
+      // one star, no scattered background: the live area's dot grid already reads as sky
       return svg(`
-        ${T(44, 40, '·', 'class="lbl"')}${T(150, 30, '+', 'class="lbl"')}${T(170, 110, '·', 'class="lbl"')}${T(30, 112, '·', 'class="lbl"')}
-        ${T(60, 84, '✦', 'text-anchor="middle" style="font-size:18px"')}
-        ${on ? `<path d="M68 78 L80 70"/><rect x="80" y="44" width="104" height="50" class="bgf"/><rect x="80" y="44" width="104" height="50"/>
-          ${T(88, 60, 'VEGA', 'style="font-size:11px;font-weight:800"')}${T(88, 74, 'LYRA · ABOUT 25 LY', 'class="lbl"')}${T(88, 86, 'once the pole star…', 'class="lbl"')}` : ''}
+        ${T(on ? 40 : 100, 84, '✦', 'text-anchor="middle" style="font-size:28px"')}
+        ${on ? `<path d="M52 74 L62 68"/>
+          <rect x="62" y="40" width="132" height="56" class="bgf"/><rect x="62" y="40" width="132" height="56"/>
+          ${T(70, 57, 'VEGA', 'style="font-size:12px;font-weight:800"')}
+          ${T(70, 72, 'LYRA · ABOUT 25 LY', 'class="lbl"')}
+          ${T(70, 86, 'once the pole star…', 'class="lbl"')}` : ''}
         ${T(100, 150, on ? 'A CARD AFTER 400MS' : 'LINGER NEAR A STAR', 'class="lbl cap" text-anchor="middle"')}`);
     },
 
