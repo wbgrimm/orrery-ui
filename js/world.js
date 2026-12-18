@@ -533,7 +533,7 @@
       el.classList.add('closing');
       S.keyTrap = null;
       cancelHold();
-      expose('view', 'SKY VIEW', { x: px, y: py, focus: S.focus });
+      expose('view', 'SKY VIEW', { x: px, y: py, focus: S.focus, caught: [...S.stars] });
       setTimeout(() => { el.remove(); titleEl.textContent = '── DOME ──'; }, 350);
       sayNow('you step back from the eyepiece. the camera clicks: a plate of that view waits in the darkroom.');
     }
@@ -602,6 +602,9 @@
   function plateRows(p) {
     const g = Array.from({ length: PROWS }, () => Array(PCOLS).fill(' '));
     const set = (c, r, ch) => { c = Math.round(c); r = Math.round(r); if (r >= 0 && r < PROWS && c >= 0 && c < PCOLS) g[r][c] = ch; };
+    // discovered stars aren't characters in the grid: they're marks drawn over it, larger and in the color they were caught in
+    const marks = [];
+    const mark = (c, r, st) => { c = Math.round(c); r = Math.round(r); if (r >= 0 && r < PROWS && c >= 0 && c < PCOLS) { g[r][c] = ' '; marks.push({ c, r, color: FILTERS[st.f].color, n: st.n }); } };
     if (p.kind === 'eclipse') {
       // the moon's black disc, the corona burning around it, a few streamers
       const rr = rng(4242);
@@ -621,7 +624,8 @@
       const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
       NAMED.forEach((st, i) => {
         const [x, y] = pts[i];
-        set(2 + (x - x0) / w * (PCOLS - 5), 1 + (y - y0) / h * (PROWS - 3), p.data.caught.includes(st.n) ? '✦' : '.');
+        const c = 2 + (x - x0) / w * (PCOLS - 5), r = 1 + (y - y0) / h * (PROWS - 3);
+        if (p.data.caught.includes(st.n)) mark(c, r, st); else set(c, r, '.');
       });
     } else if (p.kind === 'view') {
       // the stars the telescope was pointed at, as sharp as they were
@@ -635,7 +639,7 @@
       });
       NAMED.forEach(st => {
         const dx = st.x - vx, dy = st.y - vy;
-        if (Math.abs(dx) <= 250 && Math.abs(dy) <= 250 && S.stars.has(st.n)) set((dx + 250) / 500 * (PCOLS - 1), (dy + 250) / 500 * (PROWS - 1), '✦');
+        if (Math.abs(dx) <= 250 && Math.abs(dy) <= 250 && p.data.caught.includes(st.n)) mark((dx + 250) / 500 * (PCOLS - 1), (dy + 250) / 500 * (PROWS - 1), st);
       });
     } else if (p.kind === 'const') {
       // your constellation, lines traced in dots, the loop closed
@@ -649,7 +653,21 @@
       });
       P.forEach(q => { const [a, b] = to(q); set(a, b, '*'); });
     }
-    return g.map(r => r.join(''));
+    return Object.assign(g.map(r => r.join('')), { marks });
+  }
+
+  let PLATE_ADV = 0;
+  function plateAdvance() {
+    if (PLATE_ADV) return PLATE_ADV;
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('class', 'small'); t.setAttribute('xml:space', 'preserve'); t.textContent = 'x'.repeat(PCOLS);
+    svg.appendChild(t); PLATE_ADV = t.getComputedTextLength() / PCOLS || 7.2; t.remove();
+    return PLATE_ADV;
+  }
+  function plateMarks(marks, x0, y0, row, size = 17) {
+    const adv = plateAdvance();
+    return marks.filter(m => row === undefined || m.r === row).map(m =>
+      `<text x="${(x0 + (m.c + .5) * adv).toFixed(1)}" y="${(y0 + (m.r + 1) * 12.4 - 3.5 + size * .35).toFixed(1)}" text-anchor="middle" style="font-size:${size}px;fill:${m.color}">✦</text>`).join('');
   }
 
   // posters saved before this existed get a spot once
@@ -1238,7 +1256,7 @@
           if (d.kind === 'sky') {
             const got = d.data.caught;
             side = [{ t: `CAUGHT ${String(got.length).padStart(2, '0')}/12`, c: 'tiny' },
-              ...NAMED.map(st => got.includes(st.n) ? { t: '✦ ' + st.n, c: 'small' } : { t: '· ———', c: 'small', dim: true })];
+              ...NAMED.map(st => got.includes(st.n) ? { t: '✦ ' + st.n, c: 'small', color: FILTERS[st.f].color } : { t: '· ———', c: 'small', dim: true })];
           } else if (d.kind === 'eclipse') side = [{ t: 'TOTALITY', c: 'tiny' }, { t: 'exposed from the roof', c: 'small' }, { t: 'through smoked glass.', c: 'small' }];
           else if (d.kind === 'view') side = [{ t: `LAYER ${String(d.data.focus).padStart(2, '0')}`, c: 'tiny' }, { t: 'what the telescope', c: 'small' }, { t: 'was pointed at.', c: 'small' }];
           else side = [{ t: 'CONSTELLATION', c: 'tiny' }, { t: '6 stars, loop closed.', c: 'small' }, { t: 'named by you.', c: 'small' }];
@@ -1247,8 +1265,8 @@
             <rect x="150" y="56" width="660" height="410" fill="#000"/>
             <text x="172" y="86" class="tt-title">${esc(d.label)}</text>
             <rect x="166" y="100" width="316" height="300" fill="none" class="faint"/>
-            <g transform="translate(174 106) scale(1.6)">${d.rows.map((r, k) => `<text x="0" y="${(k + 1) * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(r)}</text>`).join('')}</g>
-            ${side.map((l, k) => `<text x="514" y="${116 + k * 22}" class="${l.c}" ${l.dim ? 'opacity=".45"' : ''}>${esc(l.t)}</text>`).join('')}
+            <g transform="translate(174 106) scale(1.6)">${d.rows.map((r, k) => `<text x="0" y="${(k + 1) * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(r)}</text>`).join('')}${plateMarks(d.marks || [], 0, 0, undefined, 12)}</g>
+            ${side.map((l, k) => `<text x="514" y="${116 + k * 22}" class="${l.c}" ${l.dim ? 'opacity=".45"' : ''} ${l.color ? `style="fill:${l.color}"` : ''}>${esc(l.t)}</text>`).join('')}
             ${T(480, 446, 'CLICK OR ESC TO HANG IT BACK', 'class="tiny" text-anchor="middle"')}
           </g>`;
           say(d.kind === 'sky' ? `the sky as it was: ${d.data.caught.length} of 12 named.` : `you hold the ${d.label.toLowerCase()} plate up to the light.`);
@@ -1285,7 +1303,7 @@
             // determinate: the image comes up one row at a time
             let row = 0;
             (function next() {
-              $('#rows').insertAdjacentHTML('beforeend', `<text x="382" y="${152 + row * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(rows[row])}</text>`);
+              $('#rows').insertAdjacentHTML('beforeend', `<text x="382" y="${152 + row * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(rows[row])}</text>${plateMarks(rows.marks, 382, 140, row)}`);
               row++;
               if (row < PROWS) after(next, 280);
               else {
@@ -1293,7 +1311,7 @@
                 const short = p.kind === 'sky' ? p.data.caught.length + '/12' : p.kind === 'eclipse' ? 'ECLIPSE' : p.kind === 'view' ? 'VIEW' : p.label.slice(0, 7);
                 // sky plates accumulate so you can compare them; the others replace their own kind
                 S.dry = S.dry.filter(d => d.kind === 'sky' || d.kind !== p.kind)
-                  .concat({ id: ++plateSeq, kind: p.kind, label: p.label, short, rows, data: p.data, t0: Date.now() }).slice(-LINE_MAX);
+                  .concat({ id: ++plateSeq, kind: p.kind, label: p.label, short, rows, marks: rows.marks, data: p.data, t0: Date.now() }).slice(-LINE_MAX);
                 renderLine();
                 say(`the plate clears: ${p.kind === 'eclipse' ? 'the black disc and its corona' : p.kind === 'view' ? 'the stars you were pointed at' : p.kind === 'sky' ? `the sky over the dome, ${p.data.caught.length} of 12 named` : 'your constellation, ' + p.label.toLowerCase()}. it goes up on the line, dripping. it needs half a minute to dry.`);
                 after(() => recover('progress', null, null), 500);
