@@ -146,8 +146,8 @@ Each entry gives the object, how the interaction plays, how the component's **st
 ### 9. Modal → Eclipse
 *Roof (seen from the dome too, if the shutter is open)*
 - **Interaction:** click the moon. The earth's shadow slides across it and everything else goes dark; nothing else can be touched. You answer by acting, and the two answers are **confirm and cancel**:
-  - **Confirm: raise the smoked glass.** You watch the corona, and the plate camera on the roof catches it: **a plate of the eclipse is exposed** and waits in the darkroom.
-  - **Cancel: close your eyes** (or Esc). It passes without you, and nothing is kept.
+  - **Confirm: raise the plate camera.** The shutter clicks on the corona: **a plate of the eclipse is exposed** and waits in the darkroom.
+  - **Cancel: close your eyes** (or Esc). Everything fades to black while it passes, then the rooftop fades back in. Nothing is kept.
 - **States:** overlay = totality · focus trap = you can't leave the corona · confirm keeps a record · cancel dismisses.
 - **Docs footnote:** *"Overlay opacity 0.86: totality."*
 

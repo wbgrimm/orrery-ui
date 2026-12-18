@@ -149,9 +149,9 @@ window.ORRERY = window.ORRERY || {};
         ${dark ? `<circle cx="100" cy="58" r="44" class="bgf" stroke-dasharray="2 5" stroke-width="2"/>` : ''}
         <circle cx="100" cy="58" r="34" class="bgf"/>
         ${dark ? `<circle cx="100" cy="58" r="35" class="inkf"/>` : `<circle cx="90" cy="48" r="5"/><circle cx="110" cy="68" r="3.5"/>`}
-        ${state === 'observe' ? `<rect x="62" y="28" width="76" height="60" class="bgf"/><rect x="62" y="28" width="76" height="60" fill="${HATCH}" stroke="none"/><circle cx="100" cy="58" r="22" stroke-dasharray="2 4" stroke-width="2" class="bgf"/><circle cx="100" cy="58" r="16" class="inkf"/><rect x="62" y="28" width="76" height="60"/><path d="M100 88 V104"/>` : ''}
-        ${dark && state !== 'observe' ? `<rect x="26" y="108" width="34" height="20" class="bgf"/><rect x="26" y="108" width="34" height="20" fill="${HATCH}"/>${T(160, 124, state === 'eyes' ? '(—)' : '(◉)', 'text-anchor="middle" style="font-size:16px"')}` : ''}
-        ${T(100, 150, state === 'full' ? 'THE MOON · CLICK IT' : state === 'observe' ? 'GLASS RAISED · OBSERVE' : state === 'eyes' ? 'EYES CLOSED · ESC' : 'TOTALITY · CHOOSE', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
+        ${state === 'observe' ? `<rect x="85" y="104" width="30" height="18" class="bgf"/><path d="M92 104 L95 92 H105 L108 104" class="bgf"/>` : ''}
+        ${dark && state !== 'observe' ? `<rect x="28" y="112" width="30" height="18" class="bgf"/><path d="M35 112 L38 100 H48 L51 112" class="bgf"/>${T(160, 124, state === 'eyes' ? '(—)' : '(◉)', 'text-anchor="middle" style="font-size:16px"')}` : ''}
+        ${T(100, 150, state === 'full' ? 'THE MOON · CLICK IT' : state === 'observe' ? 'PLATE EXPOSED · CONFIRM' : state === 'eyes' ? 'EYES CLOSED · ESC' : 'TOTALITY · CHOOSE', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
     },
 
     // 10 PROGRESS — a photographic plate developing row by row

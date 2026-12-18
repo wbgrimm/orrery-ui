@@ -61,8 +61,8 @@ ORRERY.components = [
   {
     id: 'modal', n: '09', name: 'Modal', object: 'Eclipse', job: 'Stop everything until you answer.',
     room: 'roof', where: 'the roof', rest: 'full', act: 'totality',
-    states: [['full', 'closed'], ['totality', 'open · everything stops'], ['observe', 'confirm · something is kept'], ['eyes', 'cancel · nothing kept (esc)']],
-    specs: [['overlay', '0.86'], ['focus', 'trapped'], ['confirm', 'raise the smoked glass'], ['cancel', 'close your eyes · Esc'], ['result', 'confirm keeps a record']],
+    states: [['full', 'closed'], ['totality', 'open · everything stops'], ['observe', 'confirm · something is kept'], ['eyes', 'cancel · fade out, nothing kept (esc)']],
+    specs: [['overlay', '0.86'], ['focus', 'trapped'], ['confirm', 'raise the plate camera'], ['cancel', 'close your eyes · Esc'], ['result', 'confirm keeps a record']],
     note: 'Overlay opacity 0.86: totality.'
   },
   {

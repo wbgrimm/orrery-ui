@@ -1242,7 +1242,7 @@
             const got = d.data.caught;
             side = [{ t: `CAUGHT ${String(got.length).padStart(2, '0')}/12`, c: 'tiny' },
               ...NAMED.map(st => got.includes(st.n) ? { t: '✦ ' + st.n, c: 'small', color: FILTERS[st.f].color } : { t: '· ———', c: 'small', dim: true })];
-          } else if (d.kind === 'eclipse') side = [{ t: 'TOTALITY', c: 'tiny' }, { t: 'exposed from the roof', c: 'small' }, { t: 'through smoked glass.', c: 'small' }];
+          } else if (d.kind === 'eclipse') side = [{ t: 'TOTALITY', c: 'tiny' }, { t: 'exposed from the roof', c: 'small' }, { t: 'by the plate camera.', c: 'small' }];
           else side = [{ t: 'CONSTELLATION', c: 'tiny' }, { t: '6 stars, loop closed.', c: 'small' }, { t: 'named by you.', c: 'small' }];
           $('#lb').innerHTML = `<g id="lbox" style="cursor:pointer">
             <rect x="0" y="0" width="960" height="600" fill="#000" opacity=".86" stroke="none"/>
@@ -1342,7 +1342,7 @@
           <path d="M632 396 L636 378 H646 L650 396" fill="#000"/>
           <rect id="camFlash" x="636" y="372" width="10" height="5" class="solid" opacity="0" style="transition:opacity .5s"/>
         </g>
-        ${T(616, 490, 'PLATE CAMERA', 'class="tiny"')}
+        <text id="camLbl" x="616" y="490" class="tiny">PLATE CAMERA</text>
         ${T(780, 500, 'WIND 12kn  NNE', 'class="tiny"')}
         ${T(780, 514, 'BARO 1013  ↘', 'class="tiny"')}
 
@@ -1410,6 +1410,9 @@
           if (modalOpen) return;
           modalOpen = true;
           if (active !== null) { hide(); active = null; }
+          // the modal's camera stands in for the roof's while the eclipse is on
+          ['#cam', '#camLbl'].forEach(q => { const el = $(q); if (el) el.style.visibility = 'hidden'; });
+          const showCam = () => ['#cam', '#camLbl'].forEach(q => { const el = $(q); if (el) el.style.visibility = ''; });
           svg.insertAdjacentHTML('beforeend', `
             <g id="modal">
               <rect id="ovl" x="0" y="0" width="960" height="600" fill="#000" opacity=".86" stroke="none"/>
@@ -1418,15 +1421,15 @@
               <circle cx="480" cy="230" r="80" fill="#000"/>
               <circle cx="470" cy="215" r="10"/><circle cx="500" cy="250" r="7"/>
               <circle id="shadow" class="slide" cx="300" cy="230" r="82" fill="#000"/>
-              <text x="480" y="360" text-anchor="middle" class="small">TOTALITY. NOTHING ELSE MOVES.</text>
-              <g class="hot obj choice sel" data-c="observe" data-label="hold up the smoked glass · observe">
+              <text id="totText" x="480" y="360" text-anchor="middle" class="small" style="transition:opacity .4s">TOTALITY. NOTHING ELSE MOVES.</text>
+              <g class="hot obj choice sel" data-c="observe" data-label="plate camera · expose the eclipse">
                 ${hit(300, 384, 150, 96)}
                 <g id="glass" class="slide">
-                  <rect x="330" y="392" width="90" height="56" fill="url(#hatch)"/>
-                  <rect x="330" y="392" width="90" height="56"/>
-                  <path d="M375 448 V470"/>
+                  <rect x="350" y="426" width="50" height="32" fill="#000"/>
+                  <path d="M362 426 L367 404 H383 L388 426" fill="#000"/>
+                  <rect id="eclFlash" x="368" y="398" width="14" height="5" class="solid" opacity="0" style="transition:opacity .5s"/>
                 </g>
-                <text x="375" y="494" text-anchor="middle" class="tiny">SMOKED GLASS</text>
+                <text x="375" y="494" text-anchor="middle" class="tiny">PLATE CAMERA</text>
               </g>
               <g class="hot obj choice" data-c="away" data-label="close your eyes · look away (esc)">
                 ${hit(520, 384, 150, 96)}
@@ -1440,26 +1443,41 @@
           let sel = 0;
           const choices = () => [...$$('.choice')];
           function focusChoice(i) { sel = i; choices().forEach((c, k) => c.classList.toggle('sel', k === i)); }
-          // you answer by acting: raise the glass in front of the moon, or close your eyes
+          // you answer by acting: raise the plate camera to the moon, or close your eyes
           let deciding = false;
           function close(kind) {
             if (deciding) return;
             deciding = true;
             if (kind === 'observe') {
-              $('#glass').style.transform = 'translate(105px, -190px)';
+              $('#totText').style.opacity = 0;
+              $('#glass').style.transform = 'translate(105px, -80px)';
+              after(() => { const f = $('#eclFlash'); if (f) { f.setAttribute('opacity', 1); after(() => f.setAttribute('opacity', 0), 300); } }, 1700);
               expose('eclipse', 'ECLIPSE');
-              say('you raise the smoked glass. the corona burns white around the black disc, and the plate camera catches it: a plate waits in the darkroom.');
+              say('you raise the plate camera to the black disc. the shutter clicks on the corona: a plate waits in the darkroom.');
+              after(() => {
+                const m = $('#modal'); if (m) m.remove(); showCam();
+                modalOpen = false; S.keyTrap = null;
+                say('the light comes back. the eclipse is on a plate now.');
+                recover('modal', 170, 172);
+              }, 2600);
             } else {
+              // cancel: everything fades to black while it passes, then the rooftop fades back in
               $('#eye').textContent = '(—)';
-              $('#ovl').setAttribute('opacity', '1');
+              svg.insertAdjacentHTML('beforeend', '<rect id="blackout" x="-200" y="-200" width="1360" height="1000" fill="#000" stroke="none" opacity="0" style="transition:opacity 1.2s ease"/>');
+              const bo = $('#blackout');
+              requestAnimationFrame(() => requestAnimationFrame(() => bo.setAttribute('opacity', 1)));
               say('you close your eyes. it passes without you, and nothing is kept.');
+              after(() => {
+                const m = $('#modal'); if (m) m.remove(); showCam();
+                bo.setAttribute('opacity', 0);
+                after(() => {
+                  bo.remove();
+                  modalOpen = false; S.keyTrap = null;
+                  say('you open your eyes. the moon is ordinary again.');
+                  recover('modal', 170, 172);
+                }, 1300);
+              }, 2600);
             }
-            after(() => {
-              const m = $('#modal'); if (m) m.remove();
-              modalOpen = false; S.keyTrap = null;
-              say(kind === 'observe' ? 'the light comes back. the eclipse is on a plate now.' : 'you open your eyes. the moon is ordinary again.');
-              recover('modal', 170, 172);
-            }, 2200);
           }
           choices().forEach((c, k) => {
             c.addEventListener('click', e => { e.stopPropagation(); close(c.dataset.c); });

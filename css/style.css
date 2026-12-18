@@ -292,6 +292,7 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #world .hot { cursor: pointer; }
 #world .hot:hover > :not(.hit):not(text) { stroke-width: 2.5; }
 #world .hot:hover > text { text-decoration: underline; }
+#world .choice:hover > text { text-decoration: none; }
 #world .off { opacity: .4; }
 
 /* shed */
