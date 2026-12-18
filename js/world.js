@@ -192,7 +192,9 @@
       found: 'mars. the red filter cuts the haze: dark markings and a white polar cap.' },
     { id: 'named', x: 160, y: 40, name: '', always: true }
   ];
-  S.stars = new Set(store.get('stars', []));
+  // collected stars live only for this page load: a reload starts the sky fresh at 0/12
+  S.stars = new Set();
+  try { localStorage.removeItem('orrery.stars'); } catch (e) {}
 
   function openScope(dome) {
     const seen = new Set();
@@ -271,7 +273,7 @@
     function collect(g) {
       const st = NAMED[+g.dataset.i];
       if (S.stars.has(st.n)) return;
-      S.stars.add(st.n); store.set('stars', [...S.stars]);
+      S.stars.add(st.n);
       drawNamed(); drawPanel();
       say(`${st.n.toLowerCase()} · collected. ${S.stars.size}/12 stars.` + (S.stars.size === 12 ? ' every named star in this sky.' : ''), 4000);
     }

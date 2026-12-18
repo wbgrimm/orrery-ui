@@ -165,7 +165,7 @@ The centerpiece isn't one of the ten components. It's built from two of them: th
   | OIII (teal) | ε Lyrae, Sadr, Alshain |
   | H-alpha (rose) | Fawaris, Sulafat, Tarazed |
 
-  The panel shows `LAYER n · ✦ UNFOUND / ✓ NAME`. **Collected stars always show**, full size `✦` with their name in their filter's color, at every focus and under every filter, and they persist between visits. Vega sits in the opening view on the starting layer.
+  The panel shows `LAYER n · ✦ UNFOUND / ✓ NAME`. **Collected stars always show**, full size `✦` with their name in their filter's color, at every focus and under every filter. They last for the page load only: a reload resets the sky to 0/12 (handy for testing). Vega sits in the opening view on the starting layer.
 - **Filters reveal things** under the crosshair:
   - Red: Mars's markings and polar cap (needs sharp focus)
   - OIII: the ring of the planetary nebula NGC 6826
