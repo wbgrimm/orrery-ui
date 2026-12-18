@@ -154,7 +154,9 @@ Each entry gives the object, how the interaction plays, how the component's **st
 The centerpiece isn't one of the ten components. It's built from two of them: the **filter wheel (radio group)** and the **focus knob (slider)**. That's a lesson in composition: real interfaces are made of components working together.
 
 - **In the dome:** with the shutter closed it stays white and inert. Once the shutter is open, hovering the telescope or the eyepiece inset lights it in the **seated filter's color**: Clear `#ffe7a3` (starlight), Red `#ff3b30`, OIII `#2fe0c5`, H-alpha `#ff2f7d`.
-- **Looking through:** a full-screen eyepiece. The **sky stays white on black**; all the instrument parts (ring, crosshair, coordinates, filter selector, focus controls) are drawn in the filter's color. Drag or use the arrow keys to look around, scroll or use −/+ to focus, and Esc to step back.
+- **Looking through:** a full-screen eyepiece. The **sky stays white on black**; the instrument is drawn in the filter's color, in two layers. The **ring** (circle, crosshair, center circle) *fades* to a new filter color; the **panel** outside it (coordinates, filter selector, focus slider, star count) *cuts* instantly. Drag or use the arrow keys to look around, scroll or use −/+ to focus, and Esc to step back.
+- **Focus:** every star grows through the same stages as the dome eyepiece (`·` → `∙` → `+` → `*` → `✦`), easing in size. Bright stars reach `✦`; faint ones stop sooner.
+- **Twelve named stars:** each emerges at a focus threshold (three at each of four levels; the last three only at perfect focus) with a faint pulsing ring. Hovering one collects it: it takes the filter's color, shows its name, and **STARS 0/12** at the top counts up. Collected stars persist between visits.
 - **Filters reveal things** under the crosshair:
   - Red: Mars's markings and polar cap (needs sharp focus)
   - OIII: the ring of the planetary nebula NGC 6826

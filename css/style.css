@@ -363,9 +363,25 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #scope.closing { animation: scopeout .35s ease-in both; }
 @keyframes scopein { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes scopeout { to { opacity: 0; transform: scale(.98); } }
-#scope .chrome { stroke: var(--filter); transition: stroke .5s ease; }
-#scope .chrome text { fill: var(--filter); transition: fill .5s ease; }
-#scope .chrome circle[fill] { transition: fill .5s ease; }
+/* the ring fades to a new filter color; the panel around it cuts */
+#scope #ring { stroke: var(--filter); transition: stroke .5s ease; }
+#scope #panel { stroke: var(--filter); }
+#scope #panel text { fill: var(--filter); }
+#scope #panel .stars-count { font-size: 15px; font-weight: 800; letter-spacing: .14em; }
+/* field stars ease between focus stages */
+#scope .fstar { transition: font-size .35s cubic-bezier(.33,1,.68,1), opacity .35s ease; }
+#scope .halo { transition: r .35s ease, opacity .35s ease; }
+/* named stars: hidden until focus is close enough, then a faint pulsing ring invites a hover */
+#scope .nstar { opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+#scope .nstar.out { opacity: 1; pointer-events: auto; cursor: crosshair; }
+#scope .nhit { fill: transparent; stroke: none; }
+#scope .nglyph { transition: font-size .35s cubic-bezier(.33,1,.68,1), fill .3s ease; }
+#scope .nring { stroke-width: 1; opacity: .35; animation: nring 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes nring { 0%, 100% { opacity: .15; transform: scale(.85); } 50% { opacity: .5; transform: scale(1.05); } }
+#scope .nname { opacity: 0; transition: opacity .4s ease; }
+#scope .nstar.got .nring { display: none; }
+#scope .nstar.got .nglyph, #scope .nstar.got .nname { fill: var(--filter); }
+#scope .nstar.got .nname { opacity: 1; }
 #scope .scope-btn { cursor: pointer; }
 #scope .scope-btn:hover text { text-decoration: underline; }
 #scope .scope-btn:hover circle { stroke-width: 2.5; }
@@ -373,7 +389,6 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #scope #skyWrap:active { cursor: grabbing; }
 #scope #sky.glide { transition: transform .45s cubic-bezier(.33,1,.68,1); }
 #scope .reveal { animation: fadein 1.2s ease both; }
-#scope .focus-thumb { transition: cx .25s cubic-bezier(.33,1,.68,1); }
 .hud { z-index: 4; }
 
 /* the lever leans toward your hand */
