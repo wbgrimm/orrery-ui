@@ -194,6 +194,8 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 .obj-svg.fade-in { animation: fadein .35s ease both; }
 
 .example { cursor: pointer; }
+.example .obj-svg { transition: color .25s ease; }
+.example:hover .obj-svg, .example:focus-visible .obj-svg { color: var(--signal); }
 .example .obj-svg { height: 280px; width: auto; max-width: 100%; }
 .example > .obj-svg { background: none; box-shadow: none; }
 .state-art .cap, .tile-art .cap { display: none; }
@@ -323,18 +325,22 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 .choice.sel > rect:not(.hit) { stroke-width: 3; }
 
 /* the signal color: usable objects are orange; scenery stays white */
-#world .obj { stroke: var(--signal); }
-#world .obj text, #world text.obj { fill: var(--signal); }
-#world .obj .solid { fill: var(--signal); }
+/* objects rest in white and light up in the signal color under your cursor */
+#world .obj { transition: stroke .25s ease; }
+#world .obj text, #world text.obj { transition: fill .25s ease, opacity .3s ease; }
+#world .obj .solid { transition: fill .25s ease; }
+#world .obj:hover { stroke: var(--signal); }
+#world .obj:hover text, #world text.obj:hover { fill: var(--signal); }
+#world .obj:hover .solid { fill: var(--signal); }
 #world .obj text.star-lit { fill: var(--chalk); }
-/* disabled objects lose the signal: they go white */
-#world .obj.disabled { stroke: var(--chalk); }
-#world .obj.disabled text { fill: var(--chalk); }
-#world .obj.disabled .solid { fill: var(--sky); }
+/* disabled objects never light up */
+#world .obj.disabled:hover { stroke: var(--chalk); }
+#world .obj.disabled:hover text { fill: var(--chalk); }
+#world .obj.disabled .solid, #world .obj.disabled:hover .solid { fill: var(--sky); }
 #world .dagger { fill: var(--signal); font-size: 22px; animation: rise 2.6s cubic-bezier(.33,1,.68,1) forwards; }
 @keyframes rise { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
 /* smooth mechanics */
-#swKnob { transition: transform .45s cubic-bezier(.34,1.56,.64,1); }
+#world #swKnob { transition: transform .45s cubic-bezier(.34,1.56,.64,1), fill .25s ease; }
 .wheel-rot, .wheel-lbl { transform-box: view-box; transition: transform .7s cubic-bezier(.65,0,.35,1); }
 #pointer { transform-box: view-box; transform-origin: 625px 455px; transition: transform .25s cubic-bezier(.33,1,.68,1); }
 .card { animation: cardup .45s cubic-bezier(.33,1,.68,1) both; }

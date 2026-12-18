@@ -35,7 +35,7 @@ The docs never say this outright. They give hints:
 
 **Crossing over:** going into the world inverts the page: white paper turns to night sky, opening out from where you clicked. **Coming back:** the daylight exit is always available. It closes the night around you and lands you on the last component you used.
 
-**The signal color:** one color, orange-red `#ff4a1c`, used only in the world. If it's orange, you can use it (objects, doors, ladders). Scenery is white. A disabled object (no power, padlocked) loses its orange and turns white and dashed.
+**The signal color:** one color, orange-red `#ff4a1c`. Usable objects (and doors, ladders) rest in white like the scenery and **turn orange when you hover them**, in the world and in the docs. A disabled object (no power, padlocked) never lights up.
 
 ---
 
@@ -162,7 +162,7 @@ So you might enter through the Select, wander to the darkroom, develop a plate, 
 
 ## 7. Visual language
 
-- **Colors:** `#000` and `#fff`, plus one signal color, `#ff4a1c`, reserved for things you can use in the world. Gray only ever comes from **dithering** (dot and hatch patterns), never from a gray hex.
+- **Colors:** `#000` and `#fff`, plus one signal color, `#ff4a1c`, which appears only when you hover something you can use. Gray only ever comes from **dithering** (dot and hatch patterns), never from a gray hex.
 - **Type:** one monospace family for everything. Sizes snap to a character grid.
 - **Lines:** 1px vector strokes for structure (rooms, objects). ASCII glyphs for texture and life (stars, steam, sparks, grain).
 - **Motion:** stepped, not smooth. Things move in character-cell increments, like a terminal redrawing.
