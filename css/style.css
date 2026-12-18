@@ -379,6 +379,8 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #scope .nring { stroke-width: 1; opacity: .35; animation: nring 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 #scope .nstar.out:not(.ready):not(.got) { opacity: .45; }
 #scope .nstar.ready .nring { stroke-width: 1.5; animation-duration: 1.4s; }
+/* the pulsing ring only shows on the layer where the star can be collected */
+#scope .nstar:not(.ready) .nring { display: none; }
 @keyframes nring { 0%, 100% { opacity: .15; transform: scale(.85); } 50% { opacity: .5; transform: scale(1.05); } }
 #scope .nname { opacity: 0; transition: opacity .4s ease; }
 #scope .nstar.got .nring { display: none; }
