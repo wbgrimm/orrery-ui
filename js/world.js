@@ -533,9 +533,8 @@
       el.classList.add('closing');
       S.keyTrap = null;
       cancelHold();
-      expose('view', 'SKY VIEW', { x: px, y: py, focus: S.focus, caught: [...S.stars] });
       setTimeout(() => { el.remove(); titleEl.textContent = '── DOME ──'; }, 350);
-      sayNow('you step back from the eyepiece. the camera clicks: a plate of that view waits in the darkroom.');
+      sayNow('you step back from the eyepiece.');
     }
     S.keyTrap = e => {
       const step = e.shiftKey ? 160 : 40;
@@ -626,20 +625,6 @@
         const [x, y] = pts[i];
         const c = 2 + (x - x0) / w * (PCOLS - 5), r = 1 + (y - y0) / h * (PROWS - 3);
         if (p.data.caught.includes(st.n)) mark(c, r, st); else set(c, r, '.');
-      });
-    } else if (p.kind === 'view') {
-      // the stars the telescope was pointed at, as sharp as they were
-      const { x: vx, y: vy, focus } = p.data;
-      SKY.forEach(st => {
-        const dx = st.x - vx, dy = st.y - vy;
-        if (Math.abs(dx) > 250 || Math.abs(dy) > 250) return;
-        const k = Math.min(stageFor(Math.abs(focus - st.layer)), TIER_CAP[st.t]);
-        if (k === 0) return;
-        set((dx + 250) / 500 * (PCOLS - 1), (dy + 250) / 500 * (PROWS - 1), k >= 3 ? '*' : k === 2 ? '+' : '.');
-      });
-      NAMED.forEach(st => {
-        const dx = st.x - vx, dy = st.y - vy;
-        if (Math.abs(dx) <= 250 && Math.abs(dy) <= 250 && p.data.caught.includes(st.n)) mark((dx + 250) / 500 * (PCOLS - 1), (dy + 250) / 500 * (PROWS - 1), st);
       });
     } else if (p.kind === 'const') {
       // your constellation, lines traced in dots, the loop closed
@@ -1187,7 +1172,7 @@
       },
       bind() {
         let busy = false;
-        const GLYPH = { eclipse: '●', view: '✦', const: '⋆', sky: '✧' };
+        const GLYPH = { eclipse: '●', const: '⋆', sky: '✧' };
         function renderRack() {
           const plates = Object.values(S.exposed);
           if (!plates.length) {
@@ -1258,7 +1243,6 @@
             side = [{ t: `CAUGHT ${String(got.length).padStart(2, '0')}/12`, c: 'tiny' },
               ...NAMED.map(st => got.includes(st.n) ? { t: '✦ ' + st.n, c: 'small', color: FILTERS[st.f].color } : { t: '· ———', c: 'small', dim: true })];
           } else if (d.kind === 'eclipse') side = [{ t: 'TOTALITY', c: 'tiny' }, { t: 'exposed from the roof', c: 'small' }, { t: 'through smoked glass.', c: 'small' }];
-          else if (d.kind === 'view') side = [{ t: `LAYER ${String(d.data.focus).padStart(2, '0')}`, c: 'tiny' }, { t: 'what the telescope', c: 'small' }, { t: 'was pointed at.', c: 'small' }];
           else side = [{ t: 'CONSTELLATION', c: 'tiny' }, { t: '6 stars, loop closed.', c: 'small' }, { t: 'named by you.', c: 'small' }];
           $('#lb').innerHTML = `<g id="lbox" style="cursor:pointer">
             <rect x="0" y="0" width="960" height="600" fill="#000" opacity=".86" stroke="none"/>
@@ -1308,12 +1292,12 @@
               if (row < PROWS) after(next, 280);
               else {
                 busy = false;
-                const short = p.kind === 'sky' ? p.data.caught.length + '/12' : p.kind === 'eclipse' ? 'ECLIPSE' : p.kind === 'view' ? 'VIEW' : p.label.slice(0, 7);
+                const short = p.kind === 'sky' ? p.data.caught.length + '/12' : p.kind === 'eclipse' ? 'ECLIPSE' : p.label.slice(0, 7);
                 // sky plates accumulate so you can compare them; the others replace their own kind
                 S.dry = S.dry.filter(d => d.kind === 'sky' || d.kind !== p.kind)
                   .concat({ id: ++plateSeq, kind: p.kind, label: p.label, short, rows, marks: rows.marks, data: p.data, t0: Date.now() }).slice(-LINE_MAX);
                 renderLine();
-                say(`the plate clears: ${p.kind === 'eclipse' ? 'the black disc and its corona' : p.kind === 'view' ? 'the stars you were pointed at' : p.kind === 'sky' ? `the sky over the dome, ${p.data.caught.length} of 12 named` : 'your constellation, ' + p.label.toLowerCase()}. it goes up on the line, dripping. it needs half a minute to dry.`);
+                say(`the plate clears: ${p.kind === 'eclipse' ? 'the black disc and its corona' : p.kind === 'sky' ? `the sky over the dome, ${p.data.caught.length} of 12 named` : 'your constellation, ' + p.label.toLowerCase()}. it goes up on the line, dripping. it needs half a minute to dry.`);
                 after(() => recover('progress', null, null), 500);
               }
             })();
