@@ -64,7 +64,7 @@
     <a class="tile" href="#c-${c.id}">
       <span class="tile-top"><span>${c.n}</span><span class="dg" data-dg="${c.id}"></span></span>
       <span class="tile-glyph">${esc(c.states[0][0])}</span>
-      <span><span class="tile-name">${esc(c.name)}</span><br><span class="tile-job">${esc(c.job)}</span></span>
+      <span class="tile-name">${esc(c.name)}</span>
     </a>`;
 
   list.innerHTML = C.map(section).join('');

@@ -18,8 +18,6 @@
   <div class="count" id="count">† 0/10 notes</div>
   <nav>
     <a href="#intro" data-spy="intro"><i></i>00 Intro</a>
-    <a href="#index" data-spy="index"><i></i>00 Index</a>
-    <a href="#tokens" data-spy="tokens"><i></i>00 Tokens</a>
     <div id="toc-list"></div>
   </nav>
   <div class="toc-foot">best viewed<br>after dark</div>
@@ -37,34 +35,21 @@
       <h1 class="wordmark">ORRERY/UI</h1>
     </div>
     <div class="hero-grid">
-      <p class="lede">A small monochrome component kit, meant to be read in low light. Every component on this page is live. Try one.</p>
-      <dl class="facts">
-        <div><dt>components</dt><dd>10</dd></div>
-        <div><dt>colors</dt><dd>2</dd></div>
-        <div><dt>typefaces</dt><dd>1</dd></div>
-        <div><dt>last updated</dt><dd>41<small>nights ago</small></dd></div>
-      </dl>
+      <div class="intro-col">
+        <p class="lede">A small monochrome component kit, meant to be read in low light. Every component on this page is live. Try one.</p>
+        <dl class="facts">
+          <div><dt>components</dt><dd>10</dd></div>
+          <div><dt>colors</dt><dd>2</dd></div>
+          <div><dt>typefaces</dt><dd>1</dd></div>
+          <div><dt>last updated</dt><dd>41<small>nights ago</small></dd></div>
+        </dl>
+      </div>
+      <div class="index-col" id="index">
+        <div class="mini-label"><span>Index</span><span>10 components · † = note recovered</span></div>
+        <div class="tiles" id="tiles"></div>
+      </div>
     </div>
   </header>
-
-  <section id="index" class="band">
-    <div class="sec-label"><span>00 · Index</span><span>10 components</span></div>
-    <div class="tiles" id="tiles"></div>
-  </section>
-
-  <section id="tokens" class="band night">
-    <div class="sec-label"><span>00 · Tokens</span><span>two colors, one typeface, no grays</span></div>
-    <div class="swatches">
-      <div class="swatch"><div class="chip chip-sky"></div><b>--sky</b><span>#000</span><small>background, inverted</small></div>
-      <div class="swatch"><div class="chip chip-chalk"></div><b>--chalk</b><span>#fff</span><small>foreground, inverted</small></div>
-      <div class="swatch"><div class="chip chip-plate"></div><b>--plate</b><span>dither 25%</span><small>the only gray. never a hex.</small></div>
-      <div class="swatch"><div class="chip chip-lamp"></div><b>--lamp</b><span>1px dashed</span><small>focus ring</small></div>
-    </div>
-    <div class="specimens">
-      <div class="specimen"><div class="aa">Aa</div><b>type</b><span>JetBrains Mono</span><small>11 · 14 · 22 · 44 · 88 / 22px baseline / 1ch grid</small></div>
-      <div class="specimen"><div class="steps" aria-hidden="true"></div><b>motion</b><span>steps(n)</span><small>stepped. nothing glides.</small></div>
-    </div>
-  </section>
 
   <div id="components"></div>
 
