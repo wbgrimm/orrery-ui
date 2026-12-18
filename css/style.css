@@ -77,7 +77,6 @@ main { margin-left: var(--side); padding: 0 var(--gut); overflow-x: clip; }
 .lede { font-size: var(--t3); line-height: 33px; margin: 0; }
 .facts { display: grid; grid-template-columns: repeat(2, 1fr); row-gap: var(--row); margin: 0; }
 .mini-label { display: flex; justify-content: space-between; font-size: var(--t1); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 11px; }
-.facts div { border-left: 1px solid var(--ink); padding-left: 1ch; }
 .facts dt { font-size: var(--t1); text-transform: uppercase; letter-spacing: .08em; }
 .facts dd { margin: 0; font-size: var(--t4); line-height: var(--t4); font-weight: 700; }
 .facts dd small { display: block; font-size: var(--t1); line-height: var(--row); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
