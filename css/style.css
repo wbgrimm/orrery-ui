@@ -351,6 +351,31 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 #eye { transition: opacity .3s ease; }
 #ovl { transition: opacity 1s ease; }
+/* the telescope glows in the seated filter's color, not the usual signal */
+#world { --filter: #ffe7a3; }
+#world .obj.scope:hover { stroke: var(--filter); }
+#world .obj.scope:hover text { fill: var(--filter); }
+#world .obj.scope.disabled:hover { stroke: var(--chalk); }
+#world .obj.scope.disabled:hover text { fill: var(--chalk); }
+
+/* the telescope view: white sky on black, instrument chrome in the filter color */
+#scope { position: absolute; inset: 0; z-index: 3; background: var(--sky); animation: scopein .6s cubic-bezier(.33,1,.68,1) both; }
+#scope.closing { animation: scopeout .35s ease-in both; }
+@keyframes scopein { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes scopeout { to { opacity: 0; transform: scale(.98); } }
+#scope .chrome { stroke: var(--filter); transition: stroke .5s ease; }
+#scope .chrome text { fill: var(--filter); transition: fill .5s ease; }
+#scope .chrome circle[fill] { transition: fill .5s ease; }
+#scope .scope-btn { cursor: pointer; }
+#scope .scope-btn:hover text { text-decoration: underline; }
+#scope .scope-btn:hover circle { stroke-width: 2.5; }
+#scope #skyWrap { cursor: grab; }
+#scope #skyWrap:active { cursor: grabbing; }
+#scope #sky.glide { transition: transform .45s cubic-bezier(.33,1,.68,1); }
+#scope .reveal { animation: fadein 1.2s ease both; }
+#scope .focus-thumb { transition: cx .25s cubic-bezier(.33,1,.68,1); }
+.hud { z-index: 4; }
+
 /* the lever leans toward your hand */
 .lever:not(.disabled):hover .arm:not(.down) { transform: rotate(-18deg); transition: transform .45s cubic-bezier(.33,1,.68,1); }
 

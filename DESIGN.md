@@ -148,6 +148,22 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 ---
 
+### The telescope (a composite instrument)
+*Dome. Needs power and the shutter open.*
+
+The centerpiece isn't one of the ten components. It's built from two of them: the **filter wheel (radio group)** and the **focus knob (slider)**. That's a lesson in composition: real interfaces are made of components working together.
+
+- **In the dome:** with the shutter closed it stays white and inert. Once the shutter is open, hovering the telescope or the eyepiece inset lights it in the **seated filter's color**: Clear `#ffe7a3` (starlight), Red `#ff3b30`, OIII `#2fe0c5`, H-alpha `#ff2f7d`.
+- **Looking through:** a full-screen eyepiece. The **sky stays white on black**; all the instrument parts (ring, crosshair, coordinates, filter selector, focus controls) are drawn in the filter's color. Drag or use the arrow keys to look around, scroll or use −/+ to focus, and Esc to step back.
+- **Filters reveal things** under the crosshair:
+  - Red: Mars's markings and polar cap (needs sharp focus)
+  - OIII: the ring of the planetary nebula NGC 6826
+  - H-alpha: the IC 1396 hydrogen cloud
+
+  The star you named on the typewriter is up there too.
+- **Across rooms:** seeing NGC 6826 through OIII lets its pin in the library go all the way in. Before that it can only go half-way (indeterminate).
+- **Shared state:** filter and focus inside the telescope are the same as on the wheel and knob in the dome.
+
 ## 6. Moving between the worlds
 
 1. **Docs → World:** clicking any live example inverts the page and drops you into the room that holds that component's object, looking straight at it.

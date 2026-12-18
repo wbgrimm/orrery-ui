@@ -14,6 +14,7 @@
   const S = {
     power: false,          // resets each visit so the generator puzzle stays live
     lastUsed: null,        // where daylight returns you
+    nebulaSeen: false,     // seeing NGC 6826 through OIII lets its pin go all the way in
     found: store.get('found', {}),
     named: store.get('named', ''),
     shutter: false, filter: 0, focus: 2,
@@ -63,6 +64,7 @@
     timers.forEach(clearTimeout); timers = [];
     cleanups.forEach(f => f()); cleanups = [];
     S.keyTrap = null;
+    const sc = document.getElementById('scope'); if (sc) sc.remove();
     tw.blur();
   }
 
@@ -123,14 +125,238 @@
   }
 
   // =====================================================================
+  //  THE TELESCOPE VIEW
+  //  a composite instrument: the filter wheel (radio group) + focus knob (slider)
+  //  chrome is drawn in the seated filter's color; the sky is plain white on black.
+  // =====================================================================
+  const SKY = (() => {
+    const r = rng(1337), stars = [];
+    for (let i = 0; i < 560; i++) {
+      const v = r();
+      stars.push({ x: (r() - .5) * 2600, y: (r() - .5) * 1800, t: v > .94 ? 0 : v > .72 ? 1 : 2 });
+    }
+    return stars;
+  })();
+  // named things in the sky. each is centered at (x, y) in sky space.
+  const FEATURES = [
+    { id: 'vega', x: -260, y: -120, name: 'VEGA', always: true },
+    { id: 'deneb', x: 380, y: 170, name: 'DENEB', always: true },
+    { id: 'altair', x: -520, y: 380, name: 'ALTAIR', always: true },
+    { id: 'albireo', x: 40, y: -420, name: 'ALBIREO', always: true },
+    { id: 'nebula', x: 640, y: -260, name: 'NGC 6826', filter: 2,
+      hint: 'a faint star with something ghostly around it. the eye slides off it. try another filter.',
+      found: 'NGC 6826. the oxygen ring blooms around its dying star. now you can see it whole.' },
+    { id: 'cloud', x: -780, y: -360, name: 'IC 1396', filter: 3,
+      hint: 'this patch of sky looks oddly empty, like something is in the way.',
+      found: 'IC 1396. a hydrogen cloud glows where stars are being born.' },
+    { id: 'mars', x: -120, y: 560, name: 'MARS', filter: 1,
+      hint: 'a small steady disc. no twinkle, so a planet. its face is lost in the haze.',
+      found: 'mars. the red filter cuts the haze: dark markings and a white polar cap.' },
+    { id: 'named', x: 160, y: 40, name: '', always: true }
+  ];
+
+  function openScope(dome) {
+    const seen = new Set();
+    const ox = 480, oy = 290, R = 250;          // the field of view, in scope-svg units
+    let px = 0, py = 0;                          // where in the sky the reticle points
+    const el = document.createElement('div');
+    el.id = 'scope';
+    el.innerHTML = `<svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet">${DEFS}
+      <clipPath id="fieldClip"><circle cx="${ox}" cy="${oy}" r="${R}"/></clipPath>
+      <g id="skyWrap" clip-path="url(#fieldClip)">
+        <rect x="${ox - R}" y="${oy - R}" width="${2 * R}" height="${2 * R}" fill="#000" stroke="none"/>
+        <g id="sky" class="glide"><g id="skyStars"></g><g id="skyFeatures"></g></g>
+      </g>
+      <g class="chrome" id="chrome"></g>
+    </svg>`;
+    world.appendChild(el);
+    const q = sel => el.querySelector(sel), qa = sel => el.querySelectorAll(sel);
+    titleEl.textContent = '── TELESCOPE ──';
+    compLabel.innerHTML = `<b>INSTRUMENT</b><span>a composite: the filter wheel is a radio group, the focus knob is a slider</span>`;
+    compLabel.classList.add('show'); clearTimeout(labelTimer);
+    labelTimer = setTimeout(() => compLabel.classList.remove('show'), 6000);
+    say('drag to look around · scroll to focus · pick a filter on the right', 6000);
+
+    // ----- the sky -----
+    function drawStars() {
+      const d = Math.abs(S.focus - 7);
+      const sharp = [['✦', 15], ['*', 13], ['·', 12]];
+      let out = '';
+      SKY.forEach(st => {
+        let [g, fs] = sharp[st.t];
+        if (d >= 1) g = st.t === 0 ? '*' : st.t === 1 ? '+' : '·';
+        if (d >= 3) g = st.t === 2 ? '·' : '∙';
+        out += `<text x="${st.x.toFixed(1)}" y="${st.y.toFixed(1)}" text-anchor="middle" style="font-size:${fs}px" ${d >= 3 ? 'opacity=".65"' : ''}>${g}</text>`;
+        if (d >= 2 && st.t === 0) out += `<circle cx="${st.x.toFixed(1)}" cy="${(st.y - 4).toFixed(1)}" r="${(d * 1.6).toFixed(1)}" opacity=".3"/>`;
+      });
+      q('#skyStars').innerHTML = out;
+    }
+    function drawFeatures() {
+      const f = S.filter, sharp = Math.abs(S.focus - 7) <= 1;
+      let out = '';
+      FEATURES.forEach(ft => {
+        const lbl = (y, text) => `<text x="${ft.x}" y="${y}" text-anchor="middle" class="tiny" opacity=".7">${esc(text)}</text>`;
+        if (ft.id === 'named') {
+          if (S.named) out += `<text x="${ft.x}" y="${ft.y}" text-anchor="middle" style="font-size:16px">✦</text>${lbl(ft.y + 18, S.named)}`;
+          return;
+        }
+        if (ft.always) { out += `<text x="${ft.x}" y="${ft.y}" text-anchor="middle" style="font-size:17px">✦</text>${lbl(ft.y + 18, ft.name)}`; return; }
+        const on = f === ft.filter;
+        if (ft.id === 'nebula') {
+          out += `<text x="${ft.x}" y="${ft.y + 4}" text-anchor="middle">*</text>`;
+          if (on) out += `<g class="reveal"><circle cx="${ft.x}" cy="${ft.y}" r="26" stroke-dasharray="1.5 3.5" stroke-width="2"/><circle cx="${ft.x}" cy="${ft.y}" r="18" stroke-dasharray="1 5" opacity=".6"/>${lbl(ft.y + 46, ft.name)}</g>`;
+        }
+        if (ft.id === 'cloud' && on) {
+          const r = rng(77); let blob = '';
+          for (let i = 0; i < 90; i++) {
+            const a = r() * Math.PI * 2, rr = Math.pow(r(), .7) * 120;
+            blob += `<text x="${(ft.x + Math.cos(a) * rr * 1.3).toFixed(1)}" y="${(ft.y + Math.sin(a) * rr * .8).toFixed(1)}" text-anchor="middle" opacity="${(0.25 + 0.5 * (1 - rr / 120)).toFixed(2)}">${'░▒'[i % 2]}</text>`;
+          }
+          out += `<g class="reveal">${blob}${lbl(ft.y + 118, ft.name)}</g>`;
+        }
+        if (ft.id === 'mars') {
+          if (on && sharp) out += `<g class="reveal"><circle cx="${ft.x}" cy="${ft.y}" r="16" fill="#fff" stroke="none"/>
+            <path d="M${ft.x - 12} ${ft.y - 2} q6 -5 12 0 t12 0 l0 4 q-6 4 -12 0 t-12 0 z M${ft.x - 6} ${ft.y + 7} q4 -3 9 0 l0 3 q-5 2 -9 0 z" fill="#000" stroke="none"/>
+            <circle cx="${ft.x}" cy="${ft.y - 13}" r="3" fill="#fff" stroke="#000" stroke-width="1"/>${lbl(ft.y + 34, ft.name)}</g>`;
+          else out += `<circle cx="${ft.x}" cy="${ft.y}" r="${on ? 9 : 5}" fill="#fff" stroke="none" opacity=".85"/>`;
+        }
+      });
+      q('#skyFeatures').innerHTML = out;
+    }
+
+    // ----- the instrument chrome, in the filter's color -----
+    function drawChrome() {
+      const F = FILTERS[S.filter];
+      const ticks = Array.from({ length: 72 }, (_, i) => {
+        const a = i * 5 * Math.PI / 180, l = i % 6 === 0 ? 12 : 5;
+        return `M${(ox + (R + 6) * Math.cos(a)).toFixed(1)} ${(oy + (R + 6) * Math.sin(a)).toFixed(1)} L${(ox + (R + 6 + l) * Math.cos(a)).toFixed(1)} ${(oy + (R + 6 + l) * Math.sin(a)).toFixed(1)}`;
+      }).join(' ');
+      const ra = 20 * 60 + 41 + px / 12, dec = 45.2 - py / 40;
+      const raS = `${Math.floor(ra / 60)}h ${String(Math.floor(ra % 60)).padStart(2, '0')}m`;
+      const decS = `${dec >= 0 ? '+' : '−'}${Math.floor(Math.abs(dec))}° ${String(Math.floor((Math.abs(dec) % 1) * 60)).padStart(2, '0')}'`;
+      const sharp = S.focus === 7;
+      q('#chrome').innerHTML = `
+        <circle cx="${ox}" cy="${oy}" r="${R}"/>
+        <circle cx="${ox}" cy="${oy}" r="${R + 6}" stroke-width=".8"/>
+        <path d="${ticks}" stroke-width="1"/>
+        <path d="M${ox - R} ${oy} H${ox - 18} M${ox + 18} ${oy} H${ox + R} M${ox} ${oy - R} V${oy - 18} M${ox} ${oy + 18} V${oy + R}" stroke-width=".6" opacity=".55"/>
+        <circle cx="${ox}" cy="${oy}" r="8" stroke-width="1"/>
+
+        <text x="40" y="150" class="small">RA  ${raS}</text>
+        <text x="40" y="172" class="small">DEC ${decS}</text>
+        <text x="40" y="194" class="small">FIELD 1.2°</text>
+        <text x="40" y="236" class="tiny">DRAG / ARROWS TO SLEW</text>
+
+        <g id="stepBack" class="scope-btn" role="button">
+          <rect class="hit" x="30" y="470" width="170" height="40"/>
+          <text x="40" y="495" class="small">← STEP BACK  (ESC)</text>
+        </g>
+
+        <text x="790" y="120" class="tiny">FILTER · RADIO GROUP</text>
+        ${FILTERS.map((fl, i) => `
+          <g class="scope-btn flt" data-i="${i}" role="radio" aria-checked="${i === S.filter}">
+            <rect class="hit" x="780" y="${136 + i * 38}" width="160" height="34"/>
+            <circle cx="802" cy="${153 + i * 38}" r="10" ${i === S.filter ? `fill="${F.color}"` : 'fill="#000"'}/>
+            <text x="822" y="${158 + i * 38}" class="small">${fl.name}</text>
+          </g>`).join('')}
+
+        <text x="790" y="330" class="tiny">FOCUS · SLIDER</text>
+        <path d="M790 352 H920" stroke-width="1"/>
+        ${Array.from({ length: 12 }, (_, i) => `<path d="M${790 + i * (130 / 11)} 347 V${i === 7 ? 341 : 352}" stroke-width="1"/>`).join('')}
+        <circle cx="${790 + S.focus * (130 / 11)}" cy="352" r="6" fill="${F.color}" class="focus-thumb"/>
+        <g class="scope-btn" id="focusDown"><rect class="hit" x="780" y="364" width="40" height="30"/><text x="792" y="386">−</text></g>
+        <g class="scope-btn" id="focusUp"><rect class="hit" x="890" y="364" width="40" height="30"/><text x="906" y="386">+</text></g>
+        <text x="830" y="384" class="small">${String(S.focus + 1).padStart(2, '0')}/12</text>
+        <text x="790" y="414" class="tiny">${sharp ? '✦ SHARP' : 'SCROLL TO FOCUS'}</text>`;
+      q('#stepBack').addEventListener('click', close);
+      qa('.flt').forEach(g => g.addEventListener('click', () => setFilter(+g.dataset.i)));
+      q('#focusDown').addEventListener('click', () => setFocus(S.focus - 1));
+      q('#focusUp').addEventListener('click', () => setFocus(S.focus + 1));
+    }
+
+    // ----- moving the view -----
+    function place(animate) {
+      const sky = q('#sky');
+      sky.classList.toggle('glide', !!animate);
+      sky.style.transform = `translate(${(ox - px).toFixed(1)}px, ${(oy - py).toFixed(1)}px)`;
+    }
+    const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+    function look() {
+      // what is under the reticle?
+      const ft = FEATURES.find(f => !f.always && Math.hypot(f.x - px, f.y - py) < 70);
+      if (!ft) return;
+      const on = S.filter === ft.filter && (ft.id !== 'mars' || Math.abs(S.focus - 7) <= 1);
+      const key = ft.id + (on ? ':on' : ':off');
+      if (seen.has(key)) return;
+      seen.add(key);
+      say(on ? ft.found : ft.hint, 6000);
+      if (on && ft.id === 'nebula' && !S.nebulaSeen) {
+        S.nebulaSeen = true;
+        after(() => say('NGC 6826 logged. its pin in the library will go all the way in now.', 5000), 5200);
+      }
+    }
+    function setFilter(i) {
+      if (i === S.filter) return;
+      identify('radio');
+      S.filter = i; setFilterColor();
+      drawChrome(); drawFeatures(); dome.renderWheel(); dome.renderEye();
+      say('click. the ' + FILTERS[i].name.toLowerCase() + ' filter swings into the light path.');
+      after(look, 400);
+      if (i !== 0) recover('radio', null, null);
+    }
+    function setFocus(v) {
+      v = Math.max(0, Math.min(11, v));
+      if (v === S.focus) return;
+      identify('slider');
+      S.focus = v;
+      drawStars(); drawFeatures(); drawChrome(); dome.renderKnob(); dome.renderEye();
+      if (v === 7) { say('the stars snap sharp.'); recover('slider', null, null); after(look, 200); }
+    }
+
+    let drag = null;
+    const svgEl = el.querySelector('svg');
+    function toSvg(e) { const p = svgEl.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svgEl.getScreenCTM().inverse()); }
+    q('#skyWrap').addEventListener('pointerdown', e => {
+      const p = toSvg(e); drag = { x: p.x, y: p.y, px, py };
+      q('#skyWrap').setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    q('#skyWrap').addEventListener('pointermove', e => {
+      if (!drag) return;
+      const p = toSvg(e);
+      px = clamp(drag.px - (p.x - drag.x), 1150); py = clamp(drag.py - (p.y - drag.y), 780);
+      place(false); drawChrome();
+    });
+    q('#skyWrap').addEventListener('pointerup', () => { drag = null; look(); });
+    svgEl.addEventListener('wheel', e => { e.preventDefault(); setFocus(S.focus + (e.deltaY > 0 ? -1 : 1)); }, { passive: false });
+
+    function close() {
+      el.classList.add('closing');
+      S.keyTrap = null;
+      setTimeout(() => { el.remove(); titleEl.textContent = '── DOME ──'; }, 350);
+      say('you step back from the eyepiece.');
+    }
+    S.keyTrap = e => {
+      const step = 120;
+      if (e.key === 'Escape') { close(); return true; }
+      const m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (m) { e.preventDefault(); px = clamp(px + m[0], 1150); py = clamp(py + m[1], 780); place(true); drawChrome(); after(look, 450); return true; }
+      return false;
+    };
+
+    drawStars(); drawFeatures(); drawChrome(); place(false);
+  }
+
+  // =====================================================================
   //  ROOMS
   // =====================================================================
   const FILTERS = [
-    { k: 'C', name: 'CLEAR', fill: 'none' },
-    { k: 'R', name: 'RED', fill: 'url(#dots)' },
-    { k: 'O', name: 'OIII', fill: 'url(#hatch)' },
-    { k: 'H', name: 'H-ALPHA', fill: 'url(#cross)' }
+    // color: what the telescope's instrument chrome glows in with this filter seated
+    { k: 'C', name: 'CLEAR', fill: 'none', color: '#ffe7a3' },
+    { k: 'R', name: 'RED', fill: 'url(#dots)', color: '#ff3b30' },
+    { k: 'O', name: 'OIII', fill: 'url(#hatch)', color: '#2fe0c5' },
+    { k: 'H', name: 'H-ALPHA', fill: 'url(#cross)', color: '#ff2f7d' }
   ];
+  const setFilterColor = () => world.style.setProperty('--filter', FILTERS[S.filter].color);
   const EYE = [[-40, -30], [-10, -45], [25, -20], [45, 10], [-30, 15], [5, 5], [-50, 40], [20, 40], [40, -45], [-15, 55], [55, 35], [-55, -5]];
   const LEDGER = ['VEGA', 'DENEB', 'ALTAIR', 'ALBIREO', 'NGC 6826'];
   const LEDGER_POS = [[200, 92], [330, 72], [450, 112], [560, 78], [690, 102]];
@@ -217,23 +443,29 @@
         </g>
         <path d="M452 276 V46 M508 276 V46"/>
 
-        <!-- telescope -->
-        <rect x="462" y="400" width="36" height="120"/>
-        <path d="M440 520 L462 470 M520 520 L498 470"/>
-        <g transform="rotate(-78 480 400)">
-          <rect x="398" y="386" width="196" height="28" fill="#000"/>
-          <rect x="594" y="381" width="14" height="38" fill="#000"/>
-          <path d="M432 386 V414 M470 386 V414"/>
+        <!-- telescope: usable once the shutter is open -->
+        <g id="scopeG" class="hot obj scope ${S.power && S.shutter ? '' : 'disabled'}" data-label="telescope">
+          ${hit(440, 260, 90, 262)}
+          <rect x="462" y="400" width="36" height="120" fill="#000"/>
+          <path d="M440 520 L462 470 M520 520 L498 470"/>
+          <g transform="rotate(-78 480 400)">
+            <rect x="398" y="386" width="196" height="28" fill="#000"/>
+            <rect x="594" y="381" width="14" height="38" fill="#000"/>
+            <path d="M432 386 V414 M470 386 V414"/>
+          </g>
         </g>
 
-        <!-- eyepiece view -->
-        <circle cx="100" cy="105" r="72"/>
-        <clipPath id="eyeClip"><circle cx="100" cy="105" r="70"/></clipPath>
-        <g clip-path="url(#eyeClip)">
-          <rect id="eyeTint" x="28" y="33" width="144" height="144" fill="${FILTERS[S.filter].fill}" opacity=".22"/>
-          <g id="eyeStars"></g>
+        <!-- eyepiece view: a preview; click it (or the telescope) to look through -->
+        <g id="eyeG" class="hot obj scope ${S.power && S.shutter ? '' : 'disabled'}" data-label="eyepiece">
+          ${hit(26, 31, 148, 180)}
+          <circle cx="100" cy="105" r="72" fill="#000"/>
+          <clipPath id="eyeClip"><circle cx="100" cy="105" r="70"/></clipPath>
+          <g clip-path="url(#eyeClip)">
+            <rect id="eyeTint" x="28" y="33" width="144" height="144" fill="${FILTERS[S.filter].fill}" opacity=".22" stroke="none"/>
+            <g id="eyeStars"></g>
+          </g>
+          ${T(64, 200, 'EYEPIECE', 'class="small"')}
         </g>
-        ${T(64, 200, 'EYEPIECE', 'class="small"')}
         <path d="M168 132 Q 300 170 462 300" class="faint dash"/>
         ${T(760, 70, '', 'id="pwr" class="small"')}
 
@@ -329,7 +561,23 @@
           $('#focusLbl').textContent = 'FOCUS  ' + String(S.focus + 1).padStart(2, '0') + '/12';
         }
 
-        renderEye(); renderWheel(); renderKnob();
+        renderEye(); renderWheel(); renderKnob(); setFilterColor();
+
+        // ---- the telescope: a composite instrument (radio group + slider) ----
+        function scopeState() {
+          const ok = S.power && S.shutter;
+          ['#scopeG', '#eyeG'].forEach(sel => {
+            const g = $(sel);
+            g.classList.toggle('disabled', !ok);
+            g.dataset.label = (sel === '#scopeG' ? 'telescope' : 'eyepiece') + (ok ? ' · look through' : !S.power ? ' · no power' : ' · shutter closed');
+          });
+        }
+        scopeState();
+        ['#scopeG', '#eyeG'].forEach(sel => $(sel).addEventListener('click', () => {
+          if (!S.power) { say('no power. the telescope drive is dead.'); return; }
+          if (!S.shutter) { say('the shutter is closed. you would only see the inside of the dome.'); return; }
+          openScope({ renderWheel, renderEye, renderKnob });
+        }));
 
         // toggle — shutter
         $('#sw').addEventListener('click', () => {
@@ -338,7 +586,8 @@
           S.shutter = !S.shutter;
           $('#swKnob').style.transform = `translateY(${S.shutter ? -32 : 0}px)`;
           $$('.shutter').forEach(el => el.classList.toggle('open', S.shutter));
-          say(S.shutter ? 'the shutter grinds open. a strip of sky.' : 'the shutter rumbles shut.');
+          scopeState();
+          say(S.shutter ? 'the shutter grinds open. a strip of sky. the telescope can see out now.' : 'the shutter rumbles shut.');
           if (S.shutter) after(() => recover('toggle', 260, 346), 1000);
         });
 
@@ -350,7 +599,7 @@
           if (!S.power) { say('the filter wheel is locked. no power.'); return; }
           const i = +lens.dataset.i;
           if (i === S.filter) { say(FILTERS[i].name.toLowerCase() + ' is already in place.'); return; }
-          S.filter = i; renderWheel(); renderEye();
+          S.filter = i; renderWheel(); renderEye(); setFilterColor();
           say('click. the ' + FILTERS[i].name.toLowerCase() + ' lens seats in front of the eyepiece.');
           if (i !== 0) after(() => recover('radio', 360, 392), 700);
         });
@@ -432,7 +681,7 @@
         let pinned = false;
         function renderPins() {
           $$('.pin').forEach(g => {
-            const i = +g.dataset.i, v = S.ledger[i], neb = i === 4;
+            const i = +g.dataset.i, v = S.ledger[i], neb = i === 4 && !S.nebulaSeen;
             const [x, y] = LEDGER_POS[i];
             const head = !v ? `<circle cx="${x}" cy="${y}" r="6" fill="#000"/>`
               : neb ? `<circle cx="${x}" cy="${y}" r="6" fill="#000"/><path d="M${x - 6} ${y} A6 6 0 0 0 ${x + 6} ${y} Z" class="solid"/>`
@@ -444,10 +693,11 @@
         }
         renderPins();
         $$('.pin').forEach(g => g.addEventListener('click', () => {
-          identify('checkbox', +g.dataset.i === 4 ? 'this one can only be half checked' : null);
+          identify('checkbox', +g.dataset.i === 4 && !S.nebulaSeen ? 'this one can only be half checked' : null);
           const i = +g.dataset.i;
           S.ledger[i] = S.ledger[i] ? 0 : 1; renderPins();
-          if (i === 4 && S.ledger[i]) say('the pin only goes half-way into the nebula. half seen.');
+          if (i === 4 && S.ledger[i] && !S.nebulaSeen) say('the pin only goes half-way into the nebula. half seen. maybe the telescope can show it whole.');
+          else if (i === 4 && S.ledger[i]) say('you saw it whole through the OIII filter. the pin goes all the way in.');
           else say(S.ledger[i] ? 'pinned. ' + LEDGER[i].toLowerCase() + ' marked as observed.' : 'you pull the pin out of ' + LEDGER[i].toLowerCase() + '.');
           if (!pinned && S.ledger.reduce((a, b) => a + b, 0) >= 3) { pinned = true; after(() => recover('checkbox', 450, 170), 500); }
         }));
