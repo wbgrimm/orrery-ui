@@ -61,7 +61,7 @@ main { margin-left: var(--side); padding: 0 var(--gut); overflow-x: clip; }
 .hero-bar { display: flex; justify-content: space-between; font-size: var(--t1); text-transform: uppercase; letter-spacing: .08em;
   border-bottom: 1px solid var(--ink); padding-bottom: 5px; padding-right: 3ch; }
 .wordmark {
-  margin: var(--t4) 0 var(--t4); font-weight: 700; letter-spacing: -.045em; line-height: .9;
+  position: relative; z-index: 1; margin: 0; font-weight: 700; letter-spacing: -.045em; line-height: .9;
   font-size: clamp(64px, 13.5vw, 220px); white-space: nowrap;
 }
 .hero-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--row); align-items: end;
@@ -73,9 +73,11 @@ main { margin-left: var(--side); padding: 0 var(--gut); overflow-x: clip; }
 .facts dd { margin: 0; font-size: var(--t4); line-height: var(--t4); font-weight: 700; }
 .facts dd small { display: block; font-size: var(--t1); line-height: var(--row); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
 .facts dt { min-height: var(--row); }
-.hero-fig { margin: var(--t4) 0 0 auto; align-self: flex-end; text-align: right; }
-#orrery { margin: 0; font: var(--t2)/15px var(--mono); }
-.hero-fig figcaption { font-size: var(--t1); text-transform: uppercase; letter-spacing: .08em; border-top: 1px solid var(--ink); padding-top: 5px; margin-top: 11px; }
+.hero-stage { position: relative; flex: 1; min-height: 56vh; display: flex; align-items: center; margin: var(--row) 0; }
+#orrery {
+  position: absolute; inset: 0; margin: 0; overflow: hidden; pointer-events: none; z-index: 0;
+  font: var(--t2)/15px var(--mono); white-space: pre; user-select: none;
+}
 
 /* ---------- bands ---------- */
 .band { padding: var(--t4) 0 var(--t5); }
@@ -214,7 +216,7 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
   .hero { min-height: 0; }
   .hero-bar span:last-child { display: none; }
   .tile { aspect-ratio: auto; min-height: 176px; }
-  .hero-fig { margin-right: auto; }
+  .hero-stage { min-height: 70vw; }
 }
 
 /* ---------- the world ---------- */

@@ -120,29 +120,66 @@
     }, 600);
   })();
 
-  // ---- fig. 0: a small stepped orrery ----
+  // ---- the orrery behind the wordmark: sized to fill the hero ----
   (function orrery() {
     const el = document.getElementById('orrery');
     if (!el) return;
-    const R = [2, 4, 6, 8], W = 37, H = 19, cx = 18, cy = 9;
-    const planets = [['o', 0, .9], ['●', 2, .45], ['o', 4, .25], ['*', 1, .12]];
-    let t = 0;
+    const LH = 15;                      // line height in px (matches CSS)
+    const GLYPHS = ['o', '●', 'o', '*', 'O', '◦', '●'];
+    let W, H, cx, cy, xf, radii, planets, t = 0;
+
+    function charWidth() {
+      const s = document.createElement('span');
+      s.textContent = '0000000000';
+      s.style.cssText = 'position:absolute;visibility:hidden;font:inherit';
+      el.appendChild(s);
+      const w = s.getBoundingClientRect().width / 10;
+      s.remove();
+      return w || 8.4;
+    }
+    function layout() {
+      const cw = charWidth(), box = el.getBoundingClientRect();
+      W = Math.max(20, Math.floor(box.width / cw));
+      H = Math.max(10, Math.floor(box.height / LH));
+      // center on the wordmark, not the box
+      const wm = document.querySelector('.wordmark').getBoundingClientRect();
+      cx = Math.round(((wm.left + wm.right) / 2 - box.left) / cw);
+      cy = Math.round(((wm.top + wm.bottom) / 2 - box.top) / LH);
+      xf = LH / cw;                     // stretch x so orbits read as circles
+      // size by width; outer orbits are allowed to run off the top and bottom
+      const rmax = Math.min((Math.min(cx, W - cx) - 1) / xf, H * 0.95);
+      const n = rmax > 14 ? 7 : 5;
+      radii = Array.from({ length: n }, (_, i) => rmax * (0.16 + 0.84 * i / (n - 1)));
+      planets = radii.map((r, i) => ({ ch: GLYPHS[i % GLYPHS.length], ph: i * 1.7, sp: 0.6 / Math.pow(i + 1, 1.1) }));
+    }
+    function plot(g, x, y, ch, soft) {
+      x = Math.round(x); y = Math.round(y);
+      if (y < 0 || y >= H || x < 0 || x >= W) return;
+      if (soft && g[y][x] !== ' ') return;
+      g[y][x] = ch;
+    }
     function draw() {
       const g = Array.from({ length: H }, () => Array(W).fill(' '));
-      R.forEach(r => { const n = Math.max(8, Math.round(Math.PI * r * 1.7)); for (let k = 0; k < n; k++) { const a = k * 360 / n;
-        const x = Math.round(cx + r * 2 * Math.cos(a * Math.PI / 180)), y = Math.round(cy + r * Math.sin(a * Math.PI / 180));
-        if (g[y] && g[y][x] === ' ') g[y][x] = '·';
-      } });
-      g[cy][cx] = '@';
-      planets.forEach(([ch, ph, sp], i) => {
-        const a = ph + t * sp, r = R[i];
-        const x = Math.round(cx + r * 2 * Math.cos(a)), y = Math.round(cy + r * Math.sin(a));
-        if (g[y]) g[y][x] = ch;
+      radii.forEach(r => {
+        const n = Math.max(10, Math.round(Math.PI * r * 1.3));
+        for (let k = 0; k < n; k++) {
+          const a = k / n * Math.PI * 2;
+          plot(g, cx + r * xf * Math.cos(a), cy + r * Math.sin(a), '·', true);
+        }
+      });
+      plot(g, cx, cy, '@');
+      planets.forEach((p, i) => {
+        const a = p.ph + t * p.sp, r = radii[i];
+        const x = cx + r * xf * Math.cos(a), y = cy + r * Math.sin(a);
+        plot(g, x, y, p.ch);
+        if (i === 3) plot(g, x + 2.2 * xf * Math.cos(t * 1.3), y + 2.2 * Math.sin(t * 1.3), '·'); // a moon
       });
       el.textContent = g.map(row => row.join('')).join('\n');
       t++;
     }
-    draw();
+    layout(); draw();
+    let rt;
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layout(); draw(); }, 120); });
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(draw, 500);
   })();
 
