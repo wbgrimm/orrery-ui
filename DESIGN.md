@@ -100,8 +100,8 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 ### 3. Checkbox → Star pins in the ceiling chart
 *Library*
-- **Interaction:** every star on the ceiling chart is a checkbox: push a pin in, pull it out, each on its own. Pins are **joined by lines in the order you place them**, so checking stars draws a constellation. **Six pins at most**; a seventh is refused.
-- **States:** unchecked = empty hole · checked = pin in, numbered in order, line runs to it · **indeterminate** = the nebula (NGC 6826) only takes a pin half-way until you've seen it through the telescope (OIII). A half pin can't join the lines.
+- **Interaction:** the ceiling chart is a wide, two-dimensional field of twelve stars laid out roughly as in the summer sky (Lyra, Cygnus, Aquila), so pins can make real shapes. Every star on it is a checkbox: push a pin in, pull it out, each on its own. Pins are **joined by lines in the order you place them**, so checking stars draws a constellation. **Six pins at most**; a seventh is refused.
+- **States:** unchecked = empty hole · checked = a filled pin (no stem), numbered in order, with the line running to it · **indeterminate** = the nebula (NGC 6826) only takes a pin half-way until you've seen it through the telescope (OIII). A half pin can't join the lines.
 - **Completes:** the sixth pin finishes the constellation and feeds paper into the typewriter.
 
 ### 4. Radio group → Telescope filter wheel

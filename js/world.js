@@ -540,11 +540,13 @@
   const setFilterColor = () => world.style.setProperty('--filter', FILTERS[S.filter].color);
   const EYE = [[-40, -30], [-10, -45], [25, -20], [45, 10], [-30, 15], [5, 5], [-50, 40], [20, 40], [40, -45], [-15, 55], [55, 35], [-55, -5]];
   // the ceiling chart: each star is a checkbox; pinned stars are joined in the order you pin them
+  // laid out in two dimensions, roughly as the stars sit in the summer sky, so pins can make shapes
   const CHART = [
-    ['VEGA', 130, 72], ['SHELIAK', 205, 114], ['SULAFAT', 275, 62], ['ALBIREO', 352, 104], ['SADR', 430, 60],
-    ['DENEB', 508, 98], ['GIENAH', 586, 64], ['NGC 6826', 664, 110], ['TARAZED', 742, 70], ['ALTAIR', 820, 108]
+    ['VEGA', 140, 80], ['ε LYRAE', 196, 54], ['SHELIAK', 128, 146], ['SULAFAT', 206, 170],
+    ['FAWARIS', 330, 104], ['NGC 6826', 404, 56], ['DENEB', 496, 68], ['SADR', 440, 130],
+    ['GIENAH', 548, 160], ['ALBIREO', 330, 204], ['TARAZED', 520, 210], ['ALTAIR', 604, 196]
   ];
-  const NEB = 7, MAX_PINS = 6;
+  const NEB = CHART.findIndex(c => c[0] === 'NGC 6826'), MAX_PINS = 6;
   const CATALOGS = ['MESSIER', 'CALDWELL', 'HERSCHEL', 'NGC'];
   const CONST = [
     { name: 'THE LANTERN', pts: [[330, 90], [360, 66], [390, 90], [385, 150], [335, 150], [360, 182]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [3, 5], [4, 5]] },
@@ -821,12 +823,12 @@
       draw() {
         return `
         <path d="M40 520 H920"/>
-        <rect x="60" y="30" width="840" height="112"/>
-        ${T(70, 46, 'CEILING CHART', 'class="tiny"')}
-        ${starsIn(60, 30, 840, 112, 44, 3, 'faint')}
+        <rect x="60" y="24" width="600" height="212"/>
+        ${T(70, 40, 'CEILING CHART', 'class="tiny"')}
+        ${starsIn(60, 24, 600, 212, 70, 3, 'faint')}
         <path id="chartLines" stroke-width="1.2"/>
         ${CHART.map(([n], i) => `<g class="hot obj pin" data-i="${i}" data-label="pin · ${n.toLowerCase()}${i === NEB ? ' (a nebula)' : ''}"></g>`).join('')}
-        ${T(890, 46, '', 'id="pinCount" class="tiny" text-anchor="end"')}
+        ${T(650, 40, '', 'id="pinCount" class="tiny" text-anchor="end"')}
 
         <!-- the poster: your constellation, kept -->
         <g id="poster"></g>
@@ -836,7 +838,6 @@
         ${[0, 1, 2, 3].map(r => [0, 1].map(c => (r === 1 && c === 0) ? '' :
           `<rect x="${78 + c * 74}" y="${300 + r * 55}" width="70" height="48"/><rect x="${106 + c * 74}" y="${330 + r * 55}" width="14" height="5"/>`).join('')).join('')}
         <g id="drawer" class="hot obj" data-label="card catalog drawer"></g>
-        <g id="cards"></g>
 
         <!-- desk -->
         <path d="M290 400 H700 M310 400 V520 M680 400 V520"/>
@@ -861,7 +862,8 @@
           ${[0, 1, 2].map(r => Array.from({ length: 8 }, (_, k) => `<circle cx="${557 + k * 13 + r * 3}" cy="${360 + r * 12}" r="3"/>`).join('')).join('')}
         </g>
 
-        ${nav('dome', 'door to the dome', `<rect x="845" y="420" width="55" height="100"/><circle cx="855" cy="472" r="3" class="solid"/>${T(836, 410, 'DOME →', 'class="small"')}`, [830, 396, 80, 124])}`;
+        ${nav('dome', 'door to the dome', `<rect x="845" y="420" width="55" height="100"/><circle cx="855" cy="472" r="3" class="solid"/>${T(836, 410, 'DOME →', 'class="small"')}`, [830, 396, 80, 124])}
+        <g id="cards"></g>`;
       },
       bind() {
         // checkbox — every star on the ceiling chart is a checkbox: push a pin in, pull it out.
@@ -871,12 +873,12 @@
           $$('.pin').forEach(g => {
             const i = +g.dataset.i, [name, x, y] = CHART[i];
             const order = S.path.indexOf(i), on = order >= 0, half = i === NEB && S.half && !on;
-            const head = on ? `<circle cx="${x}" cy="${y}" r="6" class="solid"/><path d="M${x} ${y + 6} V${y + 12}"/>`
+            const head = on ? `<circle cx="${x}" cy="${y}" r="6" class="solid"/>`
               : half ? `<circle cx="${x}" cy="${y}" r="6" fill="#000"/><path d="M${x - 6} ${y} A6 6 0 0 0 ${x + 6} ${y} Z" class="solid"/>`
               : `<circle cx="${x}" cy="${y}" r="6" fill="#000"/>`;
-            g.innerHTML = `${hit(x - 34, y - 22, 68, 46)}${head}
+            g.innerHTML = `${hit(x - 26, y - 20, 52, 40)}${head}
               ${on ? `<text x="${x + 10}" y="${y - 7}" class="tiny star-lit">${order + 1}</text>` : ''}
-              <text x="${x}" y="${y + 24}" text-anchor="middle" class="tiny star-lit">${on ? name : half ? name + ' · half seen' : ''}</text>`;
+              <text x="${x}" y="${y + 20}" text-anchor="middle" class="tiny star-lit">${on ? name : half ? name + ' · half seen' : ''}</text>`;
           });
           $('#chartLines').setAttribute('d', S.path.map((i, k) => (k ? 'L' : 'M') + CHART[i][1] + ' ' + CHART[i][2]).join(' '));
           $('#pinCount').textContent = `PINS ${S.path.length}/${MAX_PINS}`;
@@ -889,20 +891,20 @@
         function renderPoster() {
           const P = S.poster;
           if (!P) {
-            $('#poster').innerHTML = `<rect x="690" y="168" width="190" height="140" fill="#000" class="faint"/>${T(785, 242, 'EMPTY FRAME', 'class="tiny faint" text-anchor="middle"')}`;
+            $('#poster').innerHTML = `<rect x="690" y="40" width="190" height="140" fill="#000" class="faint"/>${T(785, 114, 'EMPTY FRAME', 'class="tiny faint" text-anchor="middle"')}`;
             return;
           }
           // fit the constellation into the frame
           const xs = P.pts.map(p => p[0]), ys = P.pts.map(p => p[1]);
           const w = Math.max(...xs) - Math.min(...xs) || 1, h = Math.max(...ys) - Math.min(...ys) || 1;
-          const k = Math.min(160 / w, 70 / h), ox2 = 785 - (Math.min(...xs) + w / 2) * k, oy2 = 226 - (Math.min(...ys) + h / 2) * k;
+          const k = Math.min(150 / w, 80 / h), ox2 = 785 - (Math.min(...xs) + w / 2) * k, oy2 = 98 - (Math.min(...ys) + h / 2) * k;
           const pp = P.pts.map(([x, y]) => [x * k + ox2, y * k + oy2]);
           $('#poster').innerHTML = `
-            <rect x="690" y="168" width="190" height="140" fill="#000" stroke-width="2"/>
-            <rect x="697" y="175" width="176" height="104"/>
+            <rect x="690" y="40" width="190" height="140" fill="#000" stroke-width="2"/>
+            <rect x="697" y="47" width="176" height="104"/>
             <path d="${pp.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')}" stroke-width="1"/>
             ${pp.map(([x, y]) => `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" style="font-size:12px">✦</text>`).join('')}
-            ${T(785, 298, P.name, 'class="small" text-anchor="middle"')}`;
+            ${T(785, 170, P.name, 'class="small" text-anchor="middle"')}`;
         }
         renderChart(); renderTyper(); renderPoster();
 
@@ -949,8 +951,8 @@
             <text x="${x + w / 2}" y="${y + 38}" text-anchor="middle" class="small">${open ? '▴' : '▾'}</text>`;
           $('#cards').innerHTML = !open ? '' : CATALOGS.map((c, i) => `
             <g class="hot obj card" data-c="${c}" data-label="index card · ${c.toLowerCase()}">
-              <rect x="${84 + i * 6}" y="${158 + i * 32}" width="124" height="28" fill="#000" stroke-width="${c === S.catalog ? 2.5 : 1.5}"/>
-              <text x="${94 + i * 6}" y="${176 + i * 32}" class="small">${c === S.catalog ? '› ' : '  '}${c}</text></g>`).join('');
+              <rect x="${240 + i * 10}" y="${292 + i * 30}" width="128" height="26" fill="#000" stroke-width="${c === S.catalog ? 2.5 : 1.5}"/>
+              <text x="${250 + i * 10}" y="${309 + i * 30}" class="small">${c === S.catalog ? '› ' : '  '}${c}</text></g>`).join('');
         }
         renderDrawer();
         $('#drawer').addEventListener('click', () => {

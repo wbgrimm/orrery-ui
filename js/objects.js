@@ -45,7 +45,7 @@ window.ORRERY = window.ORRERY || {};
     // 03 CHECKBOX — a pin in the ceiling chart
     checkbox(state = 'empty') {
       const x = 100, y = 66;
-      const head = state === 'pinned' ? `<circle cx="${x}" cy="${y}" r="8" class="inkf"/><path d="M${x} ${y + 8} V${y + 18}"/>`
+      const head = state === 'pinned' ? `<circle cx="${x}" cy="${y}" r="8" class="inkf"/>`
         : state === 'half' ? `<circle cx="${x}" cy="${y}" r="8" class="bgf"/><path d="M${x - 8} ${y} A8 8 0 0 0 ${x + 8} ${y} Z" class="inkf"/>`
         : `<circle cx="${x}" cy="${y}" r="8" class="bgf"/>`;
       const name = state === 'pinned' ? 'VEGA' : state === 'half' ? 'NGC 6826 · HALF SEEN' : '';
