@@ -14,6 +14,7 @@
   const S = {
     power: false,          // resets each visit so the generator puzzle stays live
     lastUsed: null,        // where daylight returns you
+    view: { x: 0, y: 0 },  // where the telescope is pointed (the dome eyepiece previews it)
     nebulaSeen: false,     // seeing NGC 6826 through OIII lets its pin go all the way in
     found: store.get('found', {}),
     shutter: false, filter: 0, focus: 2,
@@ -209,7 +210,7 @@
     const seen = new Set();
     const ox = 480, oy = 290, R = 250;          // the field of view, in scope-svg units
     const AIM_R = 26, AIM = 14, SNAP = 30;       // aiming circle radius; how close a star must sit to count; release snap distance
-    let px = 0, py = 0;                          // where in the sky the reticle points
+    let px = S.view.x, py = S.view.y;            // where in the sky the reticle points (picks up where you left it)
     const el = document.createElement('div');
     el.id = 'scope';
     el.innerHTML = `<svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet">${DEFS}
@@ -228,6 +229,7 @@
       <g id="panel"></g>
     </svg>`;
     world.appendChild(el);
+    store.set('scopeUsed', true);
     const q = sel => el.querySelector(sel), qa = sel => el.querySelectorAll(sel);
     titleEl.textContent = '── TELESCOPE ──';
     nameIt('INSTRUMENT', 'a composite: the filter wheel is a radio group, the focus knob is a slider', 6000);
@@ -454,6 +456,7 @@
       const sky = q('#sky');
       sky.classList.toggle('glide', !!animate);
       sky.style.transform = `translate(${(ox - px).toFixed(1)}px, ${(oy - py).toFixed(1)}px)`;
+      S.view = { x: px, y: py };
     }
     const clamp = (v, m) => Math.max(-m, Math.min(m, v));
     function look() {
@@ -539,7 +542,6 @@
     { k: 'H', name: 'H-ALPHA', fill: 'url(#cross)', color: '#ff2f7d' }
   ];
   const setFilterColor = () => world.style.setProperty('--filter', FILTERS[S.filter].color);
-  const EYE = [[-40, -30], [-10, -45], [25, -20], [45, 10], [-30, 15], [5, 5], [-50, 40], [20, 40], [40, -45], [-15, 55], [55, 35], [-55, -5]];
   // the ceiling chart: each star is a checkbox; pinned stars are joined in the order you pin them
   // laid out in two dimensions, roughly as the stars sit in the summer sky, so pins can make shapes
   const CHART = [
@@ -704,21 +706,26 @@
         const pwr = $('#pwr');
         pwr.textContent = S.power ? 'PWR ●' : 'PWR ○  no power';
 
+        // a live miniature of what the telescope is pointed at: same stars, same depth focus,
+        // collected stars in their filter colors. with the shutter closed there's nothing to see.
         function renderEye() {
-          const d = Math.abs(S.focus - 7);
-          const glyph = d === 0 ? '✦' : d === 1 ? '*' : d === 2 ? '+' : d <= 4 ? '∙' : '·';
-          const fs = d === 0 ? 17 : d <= 2 ? 14 : 12;
-          let s = '';
-          EYE.forEach(([dx, dy]) => {
-            const x = 100 + dx, y = 105 + dy;
-            s += `<text x="${x}" y="${y}" text-anchor="middle" style="font-size:${fs}px">${glyph}</text>`;
-            for (let k = 1; k <= Math.min(3, d - 1); k++) {
-              s += `<text x="${x + k * 2.6}" y="${y - k * 1.6}" opacity="${(0.5 / k).toFixed(2)}" text-anchor="middle" style="font-size:${fs}px">${glyph}</text>`;
-              s += `<text x="${x - k * 2.6}" y="${y + k * 1.6}" opacity="${(0.5 / k).toFixed(2)}" text-anchor="middle" style="font-size:${fs}px">${glyph}</text>`;
-            }
-          });
-          $('#eyeStars').innerHTML = s;
-          $('#eyeTint').setAttribute('fill', FILTERS[S.filter].fill);
+          const ex = 100, ey = 105, k = 70 / 250;
+          let out = '';
+          if (S.shutter) {
+            SKY.forEach(st => {
+              const dx = st.x - S.view.x, dy = st.y - S.view.y;
+              if (dx * dx + dy * dy > 250 * 250) return;
+              const d = Math.abs(S.focus - st.layer), g = Math.min(stageFor(d), TIER_CAP[st.t]);
+              out += `<text x="${(ex + dx * k).toFixed(1)}" y="${(ey + dy * k).toFixed(1)}" text-anchor="middle" opacity="${dimFor(d)}" style="font-size:${(STAGE_SIZE[g] * .62 + 2).toFixed(1)}px">${STAGE_GLYPH[g]}</text>`;
+            });
+            NAMED.forEach(st => {
+              const dx = st.x - S.view.x, dy = st.y - S.view.y;
+              if (!S.stars.has(st.n) || dx * dx + dy * dy > 250 * 250) return;
+              out += `<text x="${(ex + dx * k).toFixed(1)}" y="${(ey + dy * k).toFixed(1)}" text-anchor="middle" style="font-size:11px;fill:${FILTERS[st.f].color}">✦</text>`;
+            });
+          }
+          $('#eyeStars').innerHTML = out;
+          $('#eyeTint').setAttribute('fill', S.shutter ? FILTERS[S.filter].fill : 'url(#dots)');
         }
 
         const WCX = 360, WCY = 450;
@@ -784,7 +791,7 @@
           S.shutter = !S.shutter;
           $('#swKnob').style.transform = `translateY(${S.shutter ? -32 : 0}px)`;
           $$('.shutter').forEach(el => el.classList.toggle('open', S.shutter));
-          scopeState();
+          scopeState(); renderEye();
           say(S.shutter ? 'the shutter grinds open. a strip of sky. the telescope can see out now.' : 'the shutter rumbles shut.');
           if (S.shutter) after(() => recover('toggle', 260, 346), 1000);
         });
@@ -1229,13 +1236,13 @@
   }
 
   let isOpen = false;
-  function enter(id, x, y) {
+  function enter(id, x, y, room) {
     world.style.setProperty('--x', x + 'px');
     world.style.setProperty('--y', y + 'px');
     S.found = store.get('found', {});
     S.lastUsed = null;
     updateCount();
-    go(byId[id].room);
+    go(room || byId[id].room);
     world.setAttribute('aria-hidden', 'false');
     document.body.classList.add('in-world');
     requestAnimationFrame(() => requestAnimationFrame(() => world.classList.add('open')));
@@ -1266,6 +1273,7 @@
   });
 
   ORRERY.enter = enter;
+  ORRERY.enterRoom = (room, x, y) => enter(null, x, y, room);
   ORRERY.exit = exit;
   ORRERY.go = go; // handy for debugging: ORRERY.go('roof')
   updateCount();

@@ -12,11 +12,14 @@
 
   const draw = ORRERY.draw;
 
+  const INST = ORRERY.instrument;
+  const byAny = id => id === 'instrument' ? INST : ORRERY.byId[id];
   function section(c) {
-    const f = found()[c.id];
+    // the instrument's note unlocks once you've looked through it; the ten unlock as their notes are recovered
+    const f = c === INST ? store.get('scopeUsed', false) : found()[c.id];
     return `
     <section id="c-${c.id}" class="comp">
-      <div class="sec-label"><span>${c.n} / 10 · component</span><span>${esc(c.object)}</span></div>
+      <div class="sec-label"><span>${c === INST ? '11 · composite' : c.n + ' / 10 · component'}</span><span>${esc(c.object)}</span></div>
       <div class="comp-grid">
         <div class="comp-meta">
           <div class="comp-num">${c.n}</div>
@@ -43,9 +46,10 @@
       <span class="tile-name">${esc(c.name)}</span>
     </a>`;
 
-  list.innerHTML = C.map(section).join('');
+  list.innerHTML = C.map(section).join('') + section(INST).replace('class="comp"', 'class="comp comp-composite"');
   document.getElementById('tiles').innerHTML = C.map(tile).join('');
-  toc.innerHTML = C.map(c => `<a href="#c-${c.id}" data-spy="c-${c.id}"><i></i>${c.n} ${esc(c.name)}<span class="dg" data-dg="${c.id}"></span></a>`).join('');
+  toc.innerHTML = C.map(c => `<a href="#c-${c.id}" data-spy="c-${c.id}"><i></i>${c.n} ${esc(c.name)}<span class="dg" data-dg="${c.id}"></span></a>`).join('')
+    + `<a href="#c-instrument" data-spy="c-instrument" class="toc-composite"><i></i>11 Instrument<span class="dg"></span></a>`;
 
   // ---- where am I: mark the section in view ----
   const spyLinks = [...document.querySelectorAll('#toc [data-spy]')];
@@ -67,7 +71,7 @@
   }
 
   list.querySelectorAll('.example').forEach(box => {
-    const c = ORRERY.byId[box.dataset.id];
+    const c = byAny(box.dataset.id);
     // mechanical parts (marked data-m) move smoothly to the new state; everything else crossfades
     const show = k => {
       const tmp = document.createElement('div');
@@ -88,7 +92,15 @@
       box.addEventListener('pointerenter', () => { if (!launching) show(hoverKey); });
       box.addEventListener('pointerleave', () => { if (!launching) show(c.rest); });
     }
-    function use(x, y) { show(c.act); launch(c.id, x, y, 520); }
+    function use(x, y) {
+      if (c === INST) {                 // the instrument has no daylight action: it just takes you to where it lives
+        if (launching) return;
+        launching = true;
+        setTimeout(() => { ORRERY.enterRoom('dome', x, y); launching = false; }, 300);
+        return;
+      }
+      show(c.act); launch(c.id, x, y, 520);
+    }
     box.addEventListener('click', e => use(e.clientX, e.clientY));
     box.addEventListener('keydown', e => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -227,7 +239,14 @@
   ORRERY.onReturn = function (id) {
     updateCount();
     // put every live object back at rest
-    list.querySelectorAll('.example').forEach(b => { b.innerHTML = draw[b.dataset.id](ORRERY.byId[b.dataset.id].rest); });
+    list.querySelectorAll('.example').forEach(b => { b.innerHTML = draw[b.dataset.id](byAny(b.dataset.id).rest); });
+    // the instrument's note, once you've looked through it
+    const inote = document.querySelector('#c-instrument .note');
+    if (inote && store.get('scopeUsed', false) && !inote.classList.contains('found')) {
+      inote.classList.add('found');
+      inote.querySelector('.note-text').textContent = INST.note;
+      inote.insertAdjacentHTML('beforeend', `<span class="where">recovered in ${esc(INST.where)}</span>`);
+    }
     if (!id) return;
     // notes found elsewhere on this trip appear quietly
     const f = found();

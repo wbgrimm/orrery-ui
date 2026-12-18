@@ -18,8 +18,8 @@ ORRERY.components = [
   },
   {
     id: 'checkbox', n: '03', name: 'Checkbox', object: 'Star pins in the ceiling chart', job: 'Mark any number of things, each on its own.',
-    room: 'library', where: 'the library', rest: 'empty', act: 'pinned',
-    states: [['empty', 'unchecked · empty hole'], ['pinned', 'checked · pinned']],
+    room: 'library', where: 'the library', rest: 'empty', act: 'traced',
+    states: [['empty', 'unchecked · empty holes'], ['pinned', 'checked · joined in order'], ['traced', 'six · the loop closes']],
     specs: [['group', 'independent pins'], ['maximum', '6 pins'], ['lines', 'trace in the order pinned'], ['sixth pin', 'closes the loop'], ['undo', 'pull the pin']],
     note: 'Six pins at most. The keeper never drew a sky with more.'
   },
@@ -33,8 +33,8 @@ ORRERY.components = [
   {
     id: 'slider', n: '05', name: 'Slider', object: 'Focus knob', job: 'Pick a value along a continuous range.',
     room: 'dome', where: 'the dome', rest: 'low', act: 'sharp',
-    states: [['low', '03 / 12 · soft'], ['sharp', '08 / 12 · sharp'], ['high', '11 / 12 · soft']],
-    specs: [['steps', '12'], ['input', 'drag or scroll'], ['readout', 'the eyepiece']],
+    states: [['low', '03 / 12 · near'], ['sharp', '08 / 12 · middle'], ['high', '11 / 12 · far']],
+    specs: [['steps', '12'], ['input', 'drag or scroll'], ['each step', 'brings a different depth into focus'], ['readout', 'the eyepiece']],
     note: '12 steps: one per full turn of the focus knob.'
   },
   {
@@ -73,6 +73,15 @@ ORRERY.components = [
     note: 'Progress fills by row, the way the plates developed.'
   }
 ];
+
+// 11: a composite, documented in daylight only by what it's made of
+ORRERY.instrument = {
+  id: 'instrument', n: '11', name: 'Instrument', object: 'Composite · specimen not shown', job: 'Two components, working as one.',
+  where: 'the dome', rest: 'closed',
+  states: [['closed', 'shutter closed'], ['nopower', 'disabled · no power'], ['unknown', '— · not shown in daylight']],
+  specs: [['built from', '04 radio group + 05 slider'], ['field', '1.2°'], ['requires', 'power, an open shutter'], ['specimen', 'not shown in daylight']],
+  note: 'The eyepiece only ever shows what is above the dome.'
+};
 
 ORRERY.byId = Object.fromEntries(ORRERY.components.map(c => [c.id, c]));
 

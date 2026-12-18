@@ -42,21 +42,20 @@ window.ORRERY = window.ORRERY || {};
         ${T(100, 150, dead ? 'SHUTTER · NO POWER' : on ? 'SHUTTER · OPEN' : 'SHUTTER · CLOSED', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
     },
 
-    // 03 CHECKBOX — a pin in the ceiling chart
+    // 03 CHECKBOX — star pins in the ceiling chart; pins join in the order placed, six close the loop
     checkbox(state = 'empty') {
-      const x = 100, y = 66;
-      const head = state === 'pinned' ? `<circle cx="${x}" cy="${y}" r="8" class="inkf"/>`
-        : state === 'half' ? `<circle cx="${x}" cy="${y}" r="8" class="bgf"/><path d="M${x - 8} ${y} A8 8 0 0 0 ${x + 8} ${y} Z" class="inkf"/>`
-        : `<circle cx="${x}" cy="${y}" r="8" class="bgf"/>`;
-      const name = state === 'pinned' ? 'VEGA' : state === 'half' ? 'NGC 6826 · HALF SEEN' : '';
+      const P = [[48, 46], [82, 30], [126, 40], [152, 74], [118, 102], [64, 92], [100, 66], [168, 34]];
+      const order = state === 'pinned' ? [0, 1] : state === 'traced' ? [0, 1, 2, 3, 4, 5] : [];
+      const d = order.map((i, k) => (k ? 'L' : 'M') + P[i][0] + ' ' + P[i][1]).join(' ') + (order.length === 6 ? ' Z' : '');
       return svg(`
-        <rect x="20" y="24" width="160" height="96" class="bgf"/>
-        <rect x="20" y="24" width="160" height="96"/>
-        ${T(30, 40, '·', 'class="lbl"')}${T(160, 50, '+', 'class="lbl"')}${T(46, 104, '·', 'class="lbl"')}${T(150, 110, '·', 'class="lbl"')}
-        ${head}
-        ${state !== 'empty' ? T(x + 16, y - 6, state === 'half' ? '≈' : '✦') : ''}
-        ${T(x, y + 36, name, 'class="lbl" text-anchor="middle"')}
-        ${T(100, 150, 'CEILING CHART', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
+        <rect x="20" y="14" width="160" height="108" class="bgf"/>
+        <rect x="20" y="14" width="160" height="108"/>
+        ${T(30, 112, '·', 'class="lbl"')}${T(170, 112, '+', 'class="lbl"')}${T(40, 70, '·', 'class="lbl"')}
+        ${d ? `<path d="${d}" stroke-width="1.2"/>` : ''}
+        ${P.map(([x, y], i) => order.includes(i)
+          ? `<circle cx="${x}" cy="${y}" r="5" class="inkf"/>${T(x + 7, y - 5, String(order.indexOf(i) + 1), 'class="lbl"')}`
+          : `<circle cx="${x}" cy="${y}" r="5" class="bgf"/>`).join('')}
+        ${T(100, 150, state === 'traced' ? 'SIX PINS · LOOP CLOSED' : state === 'pinned' ? 'TWO PINS · ONE LINE' : 'CEILING CHART', 'class="lbl cap" text-anchor="middle"')}`);
     },
 
     // 04 RADIO — the filter wheel
@@ -164,6 +163,21 @@ window.ORRERY = window.ORRERY || {};
         ${state === 'swirl' ? T(100, 129, '~ ≈ ~ ≈ ~', 'class="lbl" text-anchor="middle"') : ''}
         ${T(100, 152, state === 'swirl' ? 'DEVELOPING…' : `PLATE · ${n}/8 ROWS`, 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
     }
+  };
+
+  // 11 INSTRUMENT — a composite. in daylight it shows only a shuttered, blank eyepiece.
+  D.instrument = function (state = 'closed') {
+    const dead = state === 'nopower', unknown = state === 'unknown';
+    return svg(`
+      <circle cx="100" cy="70" r="54" class="bgf"/>
+      <circle cx="100" cy="70" r="54" fill="${DITHER}" stroke="none" opacity="${unknown ? 1 : .5}"/>
+      <circle cx="100" cy="70" r="54"/>
+      ${unknown ? T(100, 76, '?', 'text-anchor="middle" style="font-size:22px"') : `
+      <rect x="62" y="34" width="76" height="72" class="bgf"/>
+      <rect x="62" y="34" width="76" height="72" fill="${HATCH}" stroke="none"/>
+      <rect x="62" y="34" width="76" height="72"/>
+      ${dead ? `<rect x="62" y="34" width="76" height="72" fill="${DITHER}" stroke="none"/>` : ''}`}
+      ${T(100, 150, unknown ? 'SPECIMEN · NOT SHOWN IN DAYLIGHT' : dead ? 'NO POWER' : 'SHUTTER CLOSED', 'class="lbl cap" text-anchor="middle"')}`);
   };
 
   ORRERY.draw = D;

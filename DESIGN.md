@@ -148,6 +148,10 @@ Each entry gives the object, how the interaction plays, how the component's **st
 ---
 
 ### The telescope (a composite instrument)
+*In the docs it's entry **11 · Instrument**, a composite of the radio group and slider. In daylight it's deliberately withheld: a shuttered, blank eyepiece; "specimen not shown in daylight"; a field note that stays redacted until you've looked through the telescope. Clicking it drops you into the dome. Nothing in the docs names the telescope or the star hunt.*
+
+*The dome's small eyepiece is a live miniature of wherever the telescope is pointed (same stars, same depth focus, collected stars in their colors), and dark while the shutter is closed.*
+
 *Dome. Needs power and the shutter open.*
 
 The centerpiece isn't one of the ten components. It's built from two of them: the **filter wheel (radio group)** and the **focus knob (slider)**. That's a lesson in composition: real interfaces are made of components working together.
