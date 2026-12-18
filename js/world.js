@@ -175,12 +175,20 @@
   const dimFor = d => d >= 5 ? .3 : d >= 3 ? .6 : 1;
   // twelve named stars, one per depth layer. each surfaces faintly one step away, and on its own layer
   // its pulsing ring glows in the color of the filter (f) needed to collect it. three per filter.
+  // `span` is how many focus settings each star stays sharp across: 3 (layer ±1), 2 (layer and the next), or 1 (only its layer).
+  // five stars span 3, four span 2, three span 1.
   const NAMED = [
-    { n: 'ALBIREO', x: 40, y: -420, layer: 0, f: 1 }, { n: 'ε LYRAE', x: -170, y: -260, layer: 1, f: 2 }, { n: 'VEGA', x: -150, y: -90, layer: 2, f: 0 },
-    { n: 'SHELIAK', x: -380, y: -330, layer: 3, f: 1 }, { n: 'FAWARIS', x: 960, y: -120, layer: 4, f: 3 }, { n: 'DENEB', x: 380, y: 170, layer: 5, f: 0 },
-    { n: 'SULAFAT', x: -90, y: -560, layer: 6, f: 3 }, { n: 'SADR', x: 560, y: 30, layer: 7, f: 2 }, { n: 'ALSHAIN', x: -960, y: 520, layer: 8, f: 2 },
-    { n: 'ALTAIR', x: -520, y: 380, layer: 9, f: 0 }, { n: 'GIENAH', x: 840, y: 330, layer: 10, f: 1 }, { n: 'TARAZED', x: -700, y: 160, layer: 11, f: 3 }
+    { n: 'ALBIREO', x: 40, y: -420, layer: 0, f: 1, span: 2 }, { n: 'ε LYRAE', x: -170, y: -260, layer: 1, f: 2, span: 1 }, { n: 'VEGA', x: -150, y: -90, layer: 2, f: 0, span: 3 },
+    { n: 'SHELIAK', x: -380, y: -330, layer: 3, f: 1, span: 3 }, { n: 'FAWARIS', x: 960, y: -120, layer: 4, f: 3, span: 2 }, { n: 'DENEB', x: 380, y: 170, layer: 5, f: 0, span: 3 },
+    { n: 'SULAFAT', x: -90, y: -560, layer: 6, f: 3, span: 1 }, { n: 'SADR', x: 560, y: 30, layer: 7, f: 2, span: 3 }, { n: 'ALSHAIN', x: -960, y: 520, layer: 8, f: 2, span: 2 },
+    { n: 'ALTAIR', x: -520, y: 380, layer: 9, f: 0, span: 3 }, { n: 'GIENAH', x: 840, y: 330, layer: 10, f: 1, span: 2 }, { n: 'TARAZED', x: -700, y: 160, layer: 11, f: 3, span: 1 }
   ];
+  NAMED.forEach(st => {
+    st.lo = Math.max(0, st.span === 3 ? st.layer - 1 : st.layer);
+    st.hi = Math.min(11, st.span === 1 ? st.layer : st.layer + 1);
+  });
+  // how many focus steps a setting is from a star's sharp range (0 = sharp, collectable)
+  const offRange = (st, f = S.focus) => f < st.lo ? st.lo - f : f > st.hi ? f - st.hi : 0;
   // things the filters reveal, centered at (x, y) in sky space
   const FEATURES = [
     { id: 'nebula', x: 640, y: -260, name: 'NGC 6826', filter: 2,
@@ -251,7 +259,7 @@
       </g>`).join('');
     function drawNamed() {
       qa('#skyNamed .nstar').forEach(g => {
-        const st = NAMED[+g.dataset.i], d = Math.abs(S.focus - st.layer), got = S.stars.has(st.n);
+        const st = NAMED[+g.dataset.i], d = offRange(st), got = S.stars.has(st.n);
         // collected stars stay visible at any focus; others surface one step away and sharpen on their layer
         g.classList.toggle('out', got || d <= 1);
         g.classList.toggle('ready', d === 0);
@@ -295,12 +303,12 @@
     }
     // called whenever the view, focus or filter changes
     function checkAim() {
-      const i = NAMED.findIndex(st => !S.stars.has(st.n) && Math.abs(S.focus - st.layer) <= 1 && aimed(st));
+      const i = NAMED.findIndex(st => !S.stars.has(st.n) && offRange(st) <= 1 && aimed(st));
       if (i < 0) { cancelHold(); return; }
       const st = NAMED[i], g = q(`#skyNamed .nstar[data-i="${i}"]`);
       if (!g.classList.contains('ready')) {
         cancelHold();
-        if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('something faint in the circle. too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
+        if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('something faint in the circle. too soft to name. focus a touch ' + (S.focus < st.lo ? 'further.' : 'closer.')); }
         return;
       }
       if (S.filter !== st.f) {
@@ -313,7 +321,7 @@
     }
     // releasing a drag with a visible star nearly inside the circle eases it the rest of the way
     function snap() {
-      const st = NAMED.find(st => !S.stars.has(st.n) && Math.abs(S.focus - st.layer) <= 1 && (() => { const [x, y] = ringAt(st); return Math.hypot(x - px, y - py) <= SNAP; })());
+      const st = NAMED.find(st => !S.stars.has(st.n) && offRange(st) <= 1 && (() => { const [x, y] = ringAt(st); return Math.hypot(x - px, y - py) <= SNAP; })());
       if (!st) return false;
       [px, py] = ringAt(st);
       place(true); drawPanel();
@@ -437,7 +445,8 @@
       pKnobAngle = shortest(pKnobAngle, S.focus * 30);
       q('#pPointer').style.transform = `rotate(${pKnobAngle}deg)`;
       q('#pFocus').textContent = `FOCUS ${String(S.focus + 1).padStart(2, '0')}/12`;
-      q('#pLayer').textContent = `LAYER ${String(S.focus + 1).padStart(2, '0')} · ${S.stars.has(NAMED[S.focus].n) ? '✓ ' + NAMED[S.focus].n : '✦ UNFOUND'}`;
+      const sharpHere = NAMED.filter(st => offRange(st) === 0), left = sharpHere.filter(st => !S.stars.has(st.n)).length;
+      q('#pLayer').textContent = `LAYER ${String(S.focus + 1).padStart(2, '0')} · ` + (!sharpHere.length ? 'NONE SHARP' : left ? `✦ ${left} TO FIND` : '✓ ALL FOUND');
     }
 
     // ----- moving the view -----
@@ -474,11 +483,12 @@
       v = Math.max(0, Math.min(11, v));
       if (v === S.focus) return;
       identify('slider');
+      const prev = S.focus;
       S.focus = v;
       drawStars(); drawNamed(); drawFeatures(); drawPanel(); dome.renderKnob(); dome.renderEye();
       checkAim();
-      const st = NAMED[v];
-      if (!S.stars.has(st.n) && Math.hypot(st.x - px, st.y - py) < R) say('a named star comes into focus in the field.');
+      const fresh = NAMED.filter(st => !S.stars.has(st.n) && offRange(st) === 0 && offRange(st, prev) > 0 && Math.hypot(st.x - px, st.y - py) < R);
+      if (fresh.length) say(fresh.length > 1 ? `${fresh.length} named stars come into focus in the field.` : 'a named star comes into focus in the field.');
       if (v === 7) { recover('slider', null, null); after(look, 200); }
     }
 
