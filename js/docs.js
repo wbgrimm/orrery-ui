@@ -120,67 +120,94 @@
     }, 600);
   })();
 
-  // ---- the orrery behind the wordmark: sized to fill the hero ----
+  // ---- the orrery: a tilted, layered system anchored right of the wordmark ----
+  // back layer: far half of every ring, the sun, far planets (sits behind the title)
+  // front layer: near half of every ring, near planets (difference-blended over the title)
   (function orrery() {
-    const el = document.getElementById('orrery');
-    if (!el) return;
-    const LH = 15;                      // line height in px (matches CSS)
-    const GLYPHS = ['o', '●', 'o', '*', 'O', '◦', '●'];
-    let W, H, cx, cy, xf, radii, planets, t = 0;
+    const back = document.getElementById('orrery-back'), front = document.getElementById('orrery-front');
+    const wordmark = document.querySelector('.wordmark');
+    if (!back || !front || !wordmark) return;
+    const LH = 15, TILT = 0.34, RAMP = '.:-=+*#%@';
+    const LIGHT = (() => { const l = [-0.5, -0.6, 0.62], m = Math.hypot(...l); return l.map(v => v / m); })();
+    let cw, W, H, sx, sy, rings, sunR, t = 0;
 
     function charWidth() {
       const s = document.createElement('span');
       s.textContent = '0000000000';
       s.style.cssText = 'position:absolute;visibility:hidden;font:inherit';
-      el.appendChild(s);
+      back.appendChild(s);
       const w = s.getBoundingClientRect().width / 10;
       s.remove();
       return w || 8.4;
     }
     function layout() {
-      const cw = charWidth(), box = el.getBoundingClientRect();
-      W = Math.max(20, Math.floor(box.width / cw));
-      H = Math.max(10, Math.floor(box.height / LH));
-      // center on the wordmark, not the box
-      const wm = document.querySelector('.wordmark').getBoundingClientRect();
-      cx = Math.round(((wm.left + wm.right) / 2 - box.left) / cw);
-      cy = Math.round(((wm.top + wm.bottom) / 2 - box.top) / LH);
-      xf = LH / cw;                     // stretch x so orbits read as circles
-      // size by width; outer orbits are allowed to run off the top and bottom
-      const rmax = Math.min((Math.min(cx, W - cx) - 1) / xf, H * 0.95);
-      const n = rmax > 14 ? 7 : 5;
-      radii = Array.from({ length: n }, (_, i) => rmax * (0.16 + 0.84 * i / (n - 1)));
-      planets = radii.map((r, i) => ({ ch: GLYPHS[i % GLYPHS.length], ph: i * 1.7, sp: 0.6 / Math.pow(i + 1, 1.1) }));
+      cw = charWidth();
+      const box = back.getBoundingClientRect(), wm = wordmark.getBoundingClientRect();
+      W = Math.ceil(box.width / cw); H = Math.ceil(box.height / LH);
+      // the sun sits under the end of the wordmark; the outer ring reaches past its first letter
+      sx = wm.left - box.left + wm.width * 0.86;
+      sy = wm.top - box.top + wm.height * 0.48;
+      const outer = sx - (wm.left - box.left) + cw * 6;
+      sunR = Math.max(40, outer * 0.21);
+      const fr = [0.36, 0.52, 0.68, 0.84, 1.0];
+      rings = fr.map((f, i) => ({
+        rx: outer * f, ry: outer * f * TILT,
+        ph: i * 2.1, sp: 0.16 / Math.pow(i + 1, 0.9),
+        body: i === 2 ? 'sphere' : (i % 2 ? '●' : 'o')
+      }));
     }
-    function plot(g, x, y, ch, soft) {
-      x = Math.round(x); y = Math.round(y);
-      if (y < 0 || y >= H || x < 0 || x >= W) return;
-      if (soft && g[y][x] !== ' ') return;
-      g[y][x] = ch;
+    const grid = () => Array.from({ length: H }, () => Array(W).fill(' '));
+    function put(g, x, y, ch, soft) {
+      const c = Math.floor(x / cw), r = Math.floor(y / LH);
+      if (r < 0 || r >= H || c < 0 || c >= W) return;
+      if (soft && g[r][c] !== ' ') return;
+      g[r][c] = ch;
+    }
+    function sphere(g, x0, y0, R, clear) {
+      const c0 = Math.floor((x0 - R) / cw), c1 = Math.ceil((x0 + R) / cw);
+      const r0 = Math.floor((y0 - R) / LH), r1 = Math.ceil((y0 + R) / LH);
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        if (r < 0 || r >= H || c < 0 || c >= W) continue;
+        const dx = ((c + 0.5) * cw - x0) / R, dy = ((r + 0.5) * LH - y0) / R, d2 = dx * dx + dy * dy;
+        if (d2 > 1) continue;
+        const dz = Math.sqrt(1 - d2);
+        const lit = Math.max(0, dx * LIGHT[0] + dy * LIGHT[1] + dz * LIGHT[2]);
+        g[r][c] = RAMP[Math.min(RAMP.length - 1, Math.round((1 - lit) * (RAMP.length - 1)))];
+        if (clear) clear[r][c] = ' ';
+      }
     }
     function draw() {
-      const g = Array.from({ length: H }, () => Array(W).fill(' '));
-      radii.forEach(r => {
-        const n = Math.max(10, Math.round(Math.PI * r * 1.3));
+      const B = grid(), F = grid();
+      // rings: far half to the back layer, near half to the front
+      rings.forEach(rg => {
+        const n = Math.max(24, Math.round(2 * Math.PI * rg.rx / (cw * 3.6)));
         for (let k = 0; k < n; k++) {
-          const a = k / n * Math.PI * 2;
-          plot(g, cx + r * xf * Math.cos(a), cy + r * Math.sin(a), '·', true);
+          const a = k / n * Math.PI * 2, near = Math.sin(a) > 0;
+          put(near ? F : B, sx + rg.rx * Math.cos(a), sy + rg.ry * Math.sin(a), '·', true);
         }
       });
-      plot(g, cx, cy, '@');
-      planets.forEach((p, i) => {
-        const a = p.ph + t * p.sp, r = radii[i];
-        const x = cx + r * xf * Math.cos(a), y = cy + r * Math.sin(a);
-        plot(g, x, y, p.ch);
-        if (i === 3) plot(g, x + 2.2 * xf * Math.cos(t * 1.3), y + 2.2 * Math.sin(t * 1.3), '·'); // a moon
+      // the sun hides the far rings behind it
+      sphere(B, sx, sy, sunR);
+      // planets
+      rings.forEach(rg => {
+        const a = rg.ph + t * rg.sp, near = Math.sin(a) > 0;
+        const x = sx + rg.rx * Math.cos(a), y = sy + rg.ry * Math.sin(a);
+        if (rg.body === 'sphere') {
+          const R = Math.max(14, sunR * 0.22) * (near ? 1.15 : 0.85);   // nearer reads bigger
+          if (near) sphere(F, x, y, R); else sphere(B, x, y, R);
+        } else {
+          put(near ? F : B, x, y, near ? '●' : 'o');
+        }
       });
-      el.textContent = g.map(row => row.join('')).join('\n');
+      back.textContent = B.map(r => r.join('')).join('\n');
+      front.textContent = F.map(r => r.join('')).join('\n');
       t++;
     }
     layout(); draw();
     let rt;
     addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layout(); draw(); }, 120); });
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(draw, 500);
+    if (document.fonts) document.fonts.ready.then(() => { layout(); draw(); });
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(draw, 400);
   })();
 
   // ---- counter + corner star ----
