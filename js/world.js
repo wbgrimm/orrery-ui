@@ -658,10 +658,10 @@
         <!-- eyepiece view: a preview; click it (or the telescope) to look through -->
         <g id="eyeG" class="hot obj scope ${S.power && S.shutter ? '' : 'disabled'}" data-label="eyepiece">
           ${hit(26, 31, 148, 180)}
-          <circle cx="100" cy="105" r="72" fill="#000"/>
+          <!-- the ring shows which filter the radio group has seated -->
+          <circle id="eyeRing" cx="100" cy="105" r="72" fill="#000" stroke-width="2" style="stroke: var(--filter)"/>
           <clipPath id="eyeClip"><circle cx="100" cy="105" r="70"/></clipPath>
           <g clip-path="url(#eyeClip)">
-            <rect id="eyeTint" x="28" y="33" width="144" height="144" fill="${FILTERS[S.filter].fill}" opacity=".22" stroke="none"/>
             <g id="eyeStars"></g>
           </g>
           ${T(64, 200, 'EYEPIECE', 'class="small"')}
@@ -725,7 +725,6 @@
             });
           }
           $('#eyeStars').innerHTML = out;
-          $('#eyeTint').setAttribute('fill', S.shutter ? FILTERS[S.filter].fill : 'url(#dots)');
         }
 
         const WCX = 360, WCY = 450;

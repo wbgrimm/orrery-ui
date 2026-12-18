@@ -364,6 +364,7 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 /* the telescope glows in the seated filter's color, not the usual signal */
 #world { --filter: #ffe7a3; }
 #world .obj.scope:hover { stroke: var(--filter); }
+#world #eyeRing { transition: stroke .5s ease; }
 #world .obj.scope:hover text { fill: var(--filter); }
 #world .obj.scope.disabled:hover { stroke: var(--chalk); }
 #world .obj.scope.disabled:hover text { fill: var(--chalk); }
