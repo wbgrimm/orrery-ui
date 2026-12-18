@@ -94,6 +94,17 @@
     <pattern id="cross" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 L6 0 M0 0 L6 6" stroke="#fff" stroke-width=".7"/></pattern>
   </defs>`;
 
+  // ---------- naming the component: plain words for people new to UI ----------
+  const compLabel = document.getElementById('compLabel');
+  let labelTimer = null;
+  function identify(id, note) {
+    const c = byId[id];
+    compLabel.innerHTML = `<b>${esc(c.name.toUpperCase())}</b><span>${esc(c.job.replace(/\.$/, '').toLowerCase())}${note ? ' · ' + esc(note) : ''}</span>`;
+    compLabel.classList.add('show');
+    clearTimeout(labelTimer);
+    labelTimer = setTimeout(() => compLabel.classList.remove('show'), 4500);
+  }
+
   // ---------- using an object recovers its note on the spot ----------
   function recover(id, x, y) {
     const c = byId[id];
@@ -169,6 +180,7 @@
         // once the generator runs, an interlock padlocks the lever: that is its disabled state.
         let busy = false;
         $('#leverG').addEventListener('click', () => {
+          identify('button', S.power ? 'disabled while the generator runs' : null);
           if (S.power) { say('the lever is padlocked while the generator runs.'); return; }
           if (busy) return;
           busy = true;
@@ -321,6 +333,7 @@
 
         // toggle — shutter
         $('#sw').addEventListener('click', () => {
+          identify('toggle', S.power ? null : 'disabled: no power');
           if (!S.power) { say('the motor clicks, but nothing moves. no power.'); return; }
           S.shutter = !S.shutter;
           $('#swKnob').style.transform = `translateY(${S.shutter ? -32 : 0}px)`;
@@ -333,6 +346,7 @@
         $('#wheel').addEventListener('click', e => {
           const lens = e.target.closest('.lens');
           if (!lens) return;
+          identify('radio', S.power ? null : 'disabled: no power');
           if (!S.power) { say('the filter wheel is locked. no power.'); return; }
           const i = +lens.dataset.i;
           if (i === S.filter) { say(FILTERS[i].name.toLowerCase() + ' is already in place.'); return; }
@@ -353,10 +367,11 @@
           clearTimeout(sharpTimer);
           if (v === 7) sharpTimer = after(() => { say('the stars snap sharp.'); recover('slider', 625, 404); }, 500);
         }
-        $('#knob').addEventListener('pointerdown', e => { dragging = true; setFromPoint(e); e.preventDefault(); });
+        $('#knob').addEventListener('pointerdown', e => { identify('slider'); dragging = true; setFromPoint(e); e.preventDefault(); });
         listen(window, 'pointermove', e => { if (dragging) setFromPoint(e); });
         listen(window, 'pointerup', () => { dragging = false; });
         $('#knob').addEventListener('wheel', e => {
+          identify('slider');
           e.preventDefault();
           S.focus = (S.focus + (e.deltaY > 0 ? 1 : 11)) % 12; renderKnob(); renderEye();
           clearTimeout(sharpTimer);
@@ -429,6 +444,7 @@
         }
         renderPins();
         $$('.pin').forEach(g => g.addEventListener('click', () => {
+          identify('checkbox', +g.dataset.i === 4 ? 'this one can only be half checked' : null);
           const i = +g.dataset.i;
           S.ledger[i] = S.ledger[i] ? 0 : 1; renderPins();
           if (i === 4 && S.ledger[i]) say('the pin only goes half-way into the nebula. half seen.');
@@ -451,6 +467,7 @@
         }
         renderDrawer();
         $('#drawer').addEventListener('click', () => {
+          identify('select');
           open = !open; renderDrawer();
           say(open ? 'the drawer slides out. index cards fan up.' : 'you push the drawer shut.');
         });
@@ -470,6 +487,7 @@
         tw.value = '';
         renderType();
         $('#typer').addEventListener('click', () => {
+          identify('input');
           tw.focus();
           $('#paper').setAttribute('stroke-width', 2.5);
           say('paper fed in. type a name, press return to file it.', 5000);
@@ -533,6 +551,7 @@
         let busy = false;
         const ROWS = 14, COLS = 26;
         $('#plates').addEventListener('click', () => {
+          identify('progress');
           if (busy) { say('one plate at a time.'); return; }
           busy = true;
           $('#rows').innerHTML = '';
@@ -602,6 +621,7 @@
         // tooltip — constellations reveal on proximity
         let active = null, linger = null;
         function show(i) {
+          identify('tooltip');
           const ln = $('#cl' + i); ln.classList.remove('on'); void ln.getBBox(); ln.classList.add('on');
           const name = CONST[i].name, el = $('#cn' + i);
           let n = 0;
@@ -627,6 +647,7 @@
         // modal — the eclipse
         let modalOpen = false;
         $('#moon').addEventListener('click', () => {
+          if (!modalOpen) identify('modal');
           if (modalOpen) return;
           modalOpen = true;
           if (active !== null) { hide(active); active = null; }
