@@ -370,7 +370,6 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #scope #panel .stars-count { font-size: 15px; font-weight: 800; letter-spacing: .14em; }
 /* field stars ease between focus stages */
 #scope .fstar { transition: font-size .35s cubic-bezier(.33,1,.68,1), opacity .35s ease; }
-#scope .halo { transition: r .35s ease, opacity .35s ease; }
 /* named stars: hidden until focus is close enough, then a faint pulsing ring invites a hover */
 #scope .nstar { opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 #scope .nstar.out { opacity: 1; pointer-events: auto; cursor: crosshair; }

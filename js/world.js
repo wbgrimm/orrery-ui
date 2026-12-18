@@ -227,7 +227,7 @@
 
     // ----- the field stars: built once, restyled as focus changes so their size eases -----
     q('#skyStars').innerHTML = SKY.map(st =>
-      `${st.t === 0 ? `<circle class="halo" data-l="${st.layer}" cx="${st.x.toFixed(1)}" cy="${(st.y - 4).toFixed(1)}" r="0" opacity="0"/>` : ''}<text class="fstar" data-t="${st.t}" data-l="${st.layer}" x="${st.x.toFixed(1)}" y="${st.y.toFixed(1)}" text-anchor="middle"></text>`
+      `<text class="fstar" data-t="${st.t}" data-l="${st.layer}" x="${st.x.toFixed(1)}" y="${st.y.toFixed(1)}" text-anchor="middle"></text>`
     ).join('');
     function drawStars() {
       qa('#skyStars .fstar').forEach(t => {
@@ -236,11 +236,6 @@
         t.textContent = STAGE_GLYPH[k];
         t.style.fontSize = STAGE_SIZE[k] + 'px';
         t.style.opacity = dimFor(d);
-      });
-      // bright stars a few layers off bloom into a soft halo
-      qa('#skyStars .halo').forEach(h => {
-        const d = Math.abs(S.focus - +h.dataset.l), on = d >= 2 && d <= 5;
-        h.setAttribute('r', on ? (d * 1.8).toFixed(1) : 0); h.setAttribute('opacity', on ? .28 : 0);
       });
     }
 
@@ -264,18 +259,33 @@
         t.textContent = STAGE_GLYPH[k]; t.style.fontSize = (STAGE_SIZE[k] + 1) + 'px';
       });
     }
+    // one rule: a pulsing ring = this star is on the current layer = hovering it collects it.
     const tooSoft = new Set();
-    qa('#skyNamed .nstar').forEach(g => g.addEventListener('pointerenter', () => {
+    let pointer = null;                                   // last known cursor position, for stars that sharpen under it
+    function collect(g) {
       const st = NAMED[+g.dataset.i];
-      if (!g.classList.contains('out') || S.stars.has(st.n)) return;
-      if (!g.classList.contains('ready')) {
-        if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
-        return;
-      }
+      if (S.stars.has(st.n)) return;
       S.stars.add(st.n); store.set('stars', [...S.stars]);
       drawNamed(); drawPanel();
       say(`${st.n.toLowerCase()} · collected. ${S.stars.size}/12 stars.` + (S.stars.size === 12 ? ' every named star in this sky.' : ''), 4000);
-    }));
+    }
+    function touch(g) {
+      const st = NAMED[+g.dataset.i];
+      if (!g.classList.contains('out') || S.stars.has(st.n)) return;
+      if (g.classList.contains('ready')) { collect(g); return; }
+      if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
+    }
+    qa('#skyNamed .nstar').forEach(g => {
+      g.addEventListener('pointerenter', () => touch(g));
+      g.addEventListener('pointermove', () => touch(g));
+    });
+    // after a focus change, collect a ready star that is already under the cursor
+    function checkUnderPointer() {
+      if (!pointer) return;
+      const hitEl = document.elementFromPoint(pointer.x, pointer.y);
+      const g = hitEl && hitEl.closest && hitEl.closest('#skyNamed .nstar');
+      if (g && g.classList.contains('ready')) collect(g);
+    }
 
     function drawFeatures() {
       const f = S.filter, sharp = Math.abs(S.focus - 7) <= 1;
@@ -386,6 +396,7 @@
       identify('slider');
       S.focus = v;
       drawStars(); drawNamed(); drawFeatures(); drawPanel(); dome.renderKnob(); dome.renderEye();
+      checkUnderPointer();
       const st = NAMED[v];
       if (!S.stars.has(st.n) && Math.hypot(st.x - px, st.y - py) < R) say('a named star comes into focus in the field.');
       if (v === 7) { recover('slider', null, null); after(look, 200); }
@@ -399,6 +410,7 @@
       e.preventDefault();
     });
     el.addEventListener('pointermove', e => {
+      pointer = { x: e.clientX, y: e.clientY };
       if (!drag) return;
       const p = toSvg(e);
       px = clamp(drag.px - (p.x - drag.x), 1150); py = clamp(drag.py - (p.y - drag.y), 780);
