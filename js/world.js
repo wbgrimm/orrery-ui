@@ -1,0 +1,702 @@
+// ORRERY/UI — the Observatory (night) layer.
+(function () {
+  const store = ORRERY.store;
+  const byId = ORRERY.byId;
+
+  const world = document.getElementById('world');
+  const svg = world.querySelector('svg');
+  const titleEl = document.getElementById('roomTitle');
+  const statusEl = document.getElementById('status');
+  const wcount = document.getElementById('wcount');
+  const tw = document.getElementById('tw');
+
+  // ---------- state ----------
+  const S = {
+    power: store.get('power', false),
+    found: store.get('found', {}),
+    named: store.get('named', ''),
+    shutter: false, filter: 0, focus: 2,
+    ledger: [0, 0, 0, 0, 0],
+    catalog: 'MESSIER',
+    seen: new Set(),
+    keyTrap: null,
+    room: null
+  };
+  ORRERY.state = S;
+
+  // ---------- helpers ----------
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const T = (x, y, s, a = '') => `<text x="${x}" y="${y}" ${a}>${esc(s)}</text>`;
+  const hit = (x, y, w, h) => `<rect class="hit" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  const nav = (go, label, inner, box) =>
+    `<g class="hot nav" data-go="${go}" data-label="${label}">${hit(...box)}${inner}</g>`;
+  const $ = sel => svg.querySelector(sel);
+  const $$ = sel => svg.querySelectorAll(sel);
+
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function starsIn(x, y, w, h, n, seed, cls = '', g = ['.', '·', '.', '·', '+', '.', '·']) {
+    const r = rng(seed);
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      s += T((x + r() * w).toFixed(1), (y + 10 + r() * (h - 12)).toFixed(1), g[Math.floor(r() * g.length)], `class="${cls}"`);
+    }
+    return s;
+  }
+  function svgPoint(e) {
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    return p.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  // timers + listeners scoped to the current room
+  let timers = [], cleanups = [];
+  const after = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+  const listen = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); cleanups.push(() => target.removeEventListener(type, fn, opts)); };
+  function clearRoom() {
+    timers.forEach(clearTimeout); timers = [];
+    cleanups.forEach(f => f()); cleanups = [];
+    S.keyTrap = null;
+    tw.blur();
+  }
+
+  // ---------- status line ----------
+  let msg = '', msgTimer = null, hoverLabel = '';
+  function renderStatus() { statusEl.textContent = msg || (hoverLabel ? '› ' + hoverLabel : ''); }
+  function say(m, ms = 3200) {
+    msg = m; renderStatus();
+    clearTimeout(msgTimer);
+    if (m) msgTimer = setTimeout(() => { msg = ''; renderStatus(); }, ms);
+  }
+  svg.addEventListener('pointerover', e => {
+    const t = e.target.closest('[data-label]');
+    hoverLabel = t ? t.dataset.label : ''; renderStatus();
+  });
+  svg.addEventListener('pointerleave', () => { hoverLabel = ''; renderStatus(); });
+
+  function updateCount() {
+    const n = Object.keys(S.found).length;
+    wcount.textContent = `notes ${n}/10`;
+    if (ORRERY.updateCount) ORRERY.updateCount();
+  }
+
+  // ---------- patterns (the only grays) ----------
+  const DEFS = `<defs>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="1.3" height="1.3" fill="#fff" stroke="none"/></pattern>
+    <pattern id="dots2" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#fff" stroke="none"/></pattern>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 L6 0" stroke="#fff" stroke-width=".8"/></pattern>
+    <pattern id="cross" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 L6 0 M0 0 L6 6" stroke="#fff" stroke-width=".7"/></pattern>
+  </defs>`;
+
+  // ---------- tokens: the plain component left behind ----------
+  function complete(id, cx, cy) {
+    const c = byId[id];
+    if (!S.found[id]) { S.found[id] = true; store.set('found', S.found); updateCount(); }
+    const old = $(`.token[data-id="${id}"]`);
+    if (old) old.remove();
+    const w = c.token.length * 8.4 + 24, h = 28;
+    const x = cx - w / 2, y = cy - h / 2;
+    svg.insertAdjacentHTML('beforeend', `
+      <g class="token hot" data-id="${id}" data-label="${c.name.toLowerCase()} · click to return to daylight">
+        ${hit(x - 6, y - 6, w + 12, h + 12)}
+        <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>
+        <text x="${cx}" y="${cy + 5}" text-anchor="middle">${esc(c.token)}</text>
+      </g>`);
+    $(`.token[data-id="${id}"]`).addEventListener('click', e => { e.stopPropagation(); exit(id, e.clientX, e.clientY); });
+    after(() => say(`it folds flat into something plain: ${c.token}`), 400);
+  }
+
+  // =====================================================================
+  //  ROOMS
+  // =====================================================================
+  const FILTERS = [
+    { k: 'C', name: 'CLEAR', fill: 'none' },
+    { k: 'R', name: 'RED', fill: 'url(#dots)' },
+    { k: 'O', name: 'OIII', fill: 'url(#hatch)' },
+    { k: 'H', name: 'H-ALPHA', fill: 'url(#cross)' }
+  ];
+  const EYE = [[-40, -30], [-10, -45], [25, -20], [45, 10], [-30, 15], [5, 5], [-50, 40], [20, 40], [40, -45], [-15, 55], [55, 35], [-55, -5]];
+  const LEDGER = ['VEGA', 'DENEB', 'ALTAIR', 'ALBIREO', 'NGC 6826'];
+  const LEDGER_POS = [[200, 92], [330, 72], [450, 112], [560, 78], [690, 102]];
+  const CATALOGS = ['MESSIER', 'CALDWELL', 'HERSCHEL', 'NGC'];
+  const CONST = [
+    { name: 'THE LANTERN', pts: [[330, 90], [360, 66], [390, 90], [385, 150], [335, 150], [360, 182]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [3, 5], [4, 5]] },
+    { name: 'THE KETTLE', pts: [[560, 110], [610, 98], [650, 130], [630, 182], [570, 182], [530, 150]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [4, 5]] },
+    { name: 'THE LONG HARE', pts: [[250, 300], [300, 266], [360, 286], [420, 258], [470, 300], [432, 336]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]] },
+    { name: 'THE SPLIT OAR', pts: [[620, 290], [670, 324], [722, 364], [700, 252], [752, 222]], e: [[0, 1], [1, 2], [1, 3], [3, 4]] }
+  ];
+
+  const ROOMS = {
+    // ------------------------------------------------ GENERATOR SHED
+    shed: {
+      title: 'GENERATOR SHED',
+      arrive: () => S.power ? 'the generator hums. warm in here.' : 'cold. the generator is off. nothing up the hill has power.',
+      draw() {
+        const on = S.power;
+        return `
+        <path d="M40 520 H920"/>
+        <path d="M40 520 V140 L480 60 L920 140 V520" class="faint"/>
+        <path d="M480 60 V150"/>
+        <circle id="bulb" cx="480" cy="166" r="16" class="${on ? 'lit' : ''}"/>
+        <g id="rays" class="rays ${on ? 'on' : ''}">${T(440, 172, '—')}${T(506, 172, '—')}${T(476, 210, '|')}${T(452, 150, '\\')}${T(500, 150, '/')}</g>
+        <rect x="300" y="330" width="290" height="190"/>
+        <rect x="300" y="315" width="290" height="15" fill="url(#hatch)"/>
+        ${T(316, 352, 'MERIDIAN · 2.2kW', 'class="small"')}
+        <g id="fly" class="${on ? 'spin' : ''}"><circle cx="390" cy="430" r="55"/><path d="M390 375 V485 M335 430 H445 M351 391 L429 469 M429 391 L351 469"/></g>
+        <circle cx="390" cy="430" r="6" class="solid"/>
+        <rect x="480" y="380" width="86" height="46"/>
+        ${T(490, 408, on ? 'RUN  ●' : 'OFF  ○', 'id="gauge" class="small"')}
+        <path d="M560 315 V232 H586"/>
+        <g id="puffs" class="puffs ${on ? 'on' : ''}">${T(592, 226, '~')}${T(604, 202, '~ ~')}${T(622, 176, '~')}</g>
+        <g id="leverG" class="hot" data-label="generator start lever">
+          ${hit(600, 320, 160, 200)}
+          <rect x="640" y="430" width="30" height="90"/>
+          <g id="arm" class="arm ${on ? 'down' : ''}"><path d="M655 440 V350"/><circle cx="655" cy="340" r="10" class="solid"/></g>
+          <circle cx="655" cy="440" r="4" class="solid"/>
+        </g>
+        ${T(608, 545, 'PULL TO START', 'class="small"')}
+        ${starsIn(60, 150, 200, 300, 6, 2, 'faint')}
+        ${nav('dome', 'stairs up to the dome', `<path d="M760 520 H800 V480 H840 V440 H880 V400 H920"/>${T(790, 386, 'DOME ↑')}`, [750, 366, 170, 156])}`;
+      },
+      bind() {
+        $('#leverG').addEventListener('click', () => {
+          if (S.power) { say('the generator is already running.'); complete('button', 730, 280); return; }
+          $('#arm').classList.add('down'); say('clunk.');
+          after(() => {
+            S.power = true; store.set('power', true);
+            $('#fly').classList.add('spin'); $('#puffs').classList.add('on'); $('#rays').classList.add('on');
+            $('#bulb').classList.add('lit'); $('#gauge').textContent = 'RUN  ●';
+            say('the generator catches. lights come on up the hill.');
+          }, 340);
+          after(() => complete('button', 730, 280), 1700);
+        });
+      }
+    },
+
+    // ------------------------------------------------ DOME
+    dome: {
+      title: 'DOME',
+      arrive: () => S.power ? 'the telescope waits under the dome.' : 'the dome is dark. the motors have no power.',
+      draw() {
+        return `
+        <path d="M60 520 H900"/>
+        <path d="M120 520 V300 A360 260 0 0 1 840 300 V520"/>
+        <path d="M120 300 H840" class="faint"/>
+        <clipPath id="slitClip"><rect x="452" y="44" width="56" height="230"/></clipPath>
+        <g clip-path="url(#slitClip)">
+          ${starsIn(452, 44, 56, 230, 16, 7, '', ['.', '*', '·', '+', '*', '.'])}
+          <rect id="shutter" class="shutter ${S.shutter ? 'open' : ''}" x="452" y="40" width="56" height="236" fill="#000"/>
+          <rect id="shutterHatch" class="shutter ${S.shutter ? 'open' : ''}" x="452" y="40" width="56" height="236" fill="url(#hatch)"/>
+        </g>
+        <path d="M452 276 V46 M508 276 V46"/>
+
+        <!-- telescope -->
+        <rect x="462" y="400" width="36" height="120"/>
+        <path d="M440 520 L462 470 M520 520 L498 470"/>
+        <g transform="rotate(-78 480 400)">
+          <rect x="398" y="386" width="196" height="28" fill="#000"/>
+          <rect x="594" y="381" width="14" height="38" fill="#000"/>
+          <path d="M432 386 V414 M470 386 V414"/>
+        </g>
+
+        <!-- eyepiece view -->
+        <circle cx="100" cy="105" r="72"/>
+        <clipPath id="eyeClip"><circle cx="100" cy="105" r="70"/></clipPath>
+        <g clip-path="url(#eyeClip)">
+          <rect id="eyeTint" x="28" y="33" width="144" height="144" fill="${FILTERS[S.filter].fill}" opacity=".22"/>
+          <g id="eyeStars"></g>
+        </g>
+        ${T(64, 200, 'EYEPIECE', 'class="small"')}
+        <path d="M168 132 Q 300 170 462 300" class="faint dash"/>
+        ${T(760, 70, '', 'id="pwr" class="small"')}
+
+        <!-- shutter switch (toggle) -->
+        <g id="sw" class="hot" data-label="dome shutter switch">
+          ${hit(228, 346, 64, 120)}
+          <rect x="245" y="360" width="30" height="62"/>
+          <rect id="swKnob" x="250" y="${S.shutter ? 365 : 397}" width="20" height="20" class="solid"/>
+          ${T(232, 444, 'SHUTTER', 'class="small"')}
+          ${T(282, 372, 'O', 'class="tiny"')}${T(282, 418, 'C', 'class="tiny"')}
+        </g>
+
+        <!-- filter wheel (radio) -->
+        <g id="wheel" data-label="filter wheel"></g>
+        ${T(352, 386, 'v', 'class="small"')}
+        ${T(315, 515, '', 'id="filterLbl" class="small"')}
+
+        <!-- focus knob (slider) -->
+        <g id="knob" class="hot" data-label="focus knob · drag to turn">
+          ${hit(575, 405, 100, 100)}
+          <circle cx="625" cy="455" r="30"/>
+          ${Array.from({ length: 12 }, (_, i) => {
+            const a = (i * 30 - 90) * Math.PI / 180;
+            return `<path d="M${(625 + 36 * Math.cos(a)).toFixed(1)} ${(455 + 36 * Math.sin(a)).toFixed(1)} L${(625 + 42 * Math.cos(a)).toFixed(1)} ${(455 + 42 * Math.sin(a)).toFixed(1)}"/>`;
+          }).join('')}
+          <path id="pointer" d="M625 455 V430" stroke-width="3"/>
+          <circle cx="625" cy="455" r="4" class="solid"/>
+        </g>
+        ${T(585, 515, '', 'id="focusLbl" class="small"')}
+
+        <!-- ways out -->
+        ${nav('library', 'door to the library', `<rect x="135" y="420" width="55" height="100"/><circle cx="180" cy="472" r="3" class="solid"/>${T(128, 410, '← LIBRARY', 'class="small"')}`, [128, 396, 70, 124])}
+        ${nav('darkroom', 'door to the darkroom', `<rect x="770" y="420" width="55" height="100"/><circle cx="780" cy="472" r="3" class="solid"/>${T(752, 410, 'DARKROOM →', 'class="small"')}`, [748, 396, 86, 124])}
+        ${nav('roof', 'ladder up to the roof', `<path d="M700 520 V300 M730 520 V300 ${[500, 475, 450, 425, 400, 375, 350, 325].map(y => `M700 ${y} H730`).join(' ')}"/>${T(694, 292, 'ROOF ↑', 'class="small"')}`, [690, 280, 50, 240])}
+        ${nav('shed', 'trapdoor down to the generator shed', `<rect x="520" y="524" width="70" height="16" fill="url(#hatch)"/>${T(526, 560, 'SHED ↓', 'class="small"')}`, [515, 520, 80, 50])}`;
+      },
+      bind() {
+        const pwr = $('#pwr');
+        pwr.textContent = S.power ? 'PWR ●' : 'PWR ○  no power';
+
+        function renderEye() {
+          const d = Math.abs(S.focus - 7);
+          const glyph = d === 0 ? '✦' : d === 1 ? '*' : d === 2 ? '+' : d <= 4 ? '∙' : '·';
+          const fs = d === 0 ? 17 : d <= 2 ? 14 : 12;
+          let s = '';
+          EYE.forEach(([dx, dy]) => {
+            const x = 100 + dx, y = 105 + dy;
+            s += `<text x="${x}" y="${y}" text-anchor="middle" style="font-size:${fs}px">${glyph}</text>`;
+            for (let k = 1; k <= Math.min(3, d - 1); k++) {
+              s += `<text x="${x + k * 2.6}" y="${y - k * 1.6}" opacity="${(0.5 / k).toFixed(2)}" text-anchor="middle" style="font-size:${fs}px">${glyph}</text>`;
+              s += `<text x="${x - k * 2.6}" y="${y + k * 1.6}" opacity="${(0.5 / k).toFixed(2)}" text-anchor="middle" style="font-size:${fs}px">${glyph}</text>`;
+            }
+          });
+          $('#eyeStars').innerHTML = s;
+          $('#eyeTint').setAttribute('fill', FILTERS[S.filter].fill);
+        }
+
+        function renderWheel() {
+          const cx = 360, cy = 450;
+          let s = `${hit(cx - 52, cy - 52, 104, 104)}<circle cx="${cx}" cy="${cy}" r="48" class="${S.power ? '' : 'off'}"/><circle cx="${cx}" cy="${cy}" r="3" class="solid"/>`;
+          FILTERS.forEach((f, i) => {
+            const a = ((i - S.filter) * 90 - 90) * Math.PI / 180;
+            const x = cx + 30 * Math.cos(a), y = cy + 30 * Math.sin(a);
+            const sel = i === S.filter;
+            s += `<g class="hot lens" data-i="${i}" data-label="filter wheel · ${f.name.toLowerCase()} lens">
+              <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="#000" stroke-width="${sel ? 3 : 1.5}"/>
+              <text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" class="small">${f.k}</text></g>`;
+          });
+          $('#wheel').innerHTML = s;
+          $('#filterLbl').textContent = 'FILTER  ' + FILTERS[S.filter].name;
+        }
+
+        function renderKnob() {
+          $('#pointer').setAttribute('transform', `rotate(${S.focus * 30} 625 455)`);
+          $('#focusLbl').textContent = 'FOCUS  ' + String(S.focus + 1).padStart(2, '0') + '/12';
+        }
+
+        renderEye(); renderWheel(); renderKnob();
+
+        // toggle — shutter
+        $('#sw').addEventListener('click', () => {
+          if (!S.power) { say('the motor clicks, but nothing moves. no power.'); return; }
+          S.shutter = !S.shutter;
+          $('#swKnob').setAttribute('y', S.shutter ? 365 : 397);
+          $$('.shutter').forEach(el => el.classList.toggle('open', S.shutter));
+          say(S.shutter ? 'the shutter grinds open. a strip of sky.' : 'the shutter rumbles shut.');
+          if (S.shutter) after(() => complete('toggle', 262, 320), 1000);
+        });
+
+        // radio — filter wheel
+        $('#wheel').addEventListener('click', e => {
+          const lens = e.target.closest('.lens');
+          if (!lens) return;
+          if (!S.power) { say('the filter wheel is locked. no power.'); return; }
+          const i = +lens.dataset.i;
+          if (i === S.filter) { say(FILTERS[i].name.toLowerCase() + ' is already in place.'); return; }
+          S.filter = i; renderWheel(); renderEye();
+          say('click. the ' + FILTERS[i].name.toLowerCase() + ' lens seats in front of the eyepiece.');
+          if (i !== 0) after(() => complete('radio', 360, 380), 700);
+        });
+
+        // slider — focus knob
+        let dragging = false, sharpTimer = null;
+        function setFromPoint(e) {
+          const p = svgPoint(e);
+          let ang = Math.atan2(p.y - 455, p.x - 625) * 180 / Math.PI + 90;
+          ang = ((ang % 360) + 360) % 360;
+          const v = Math.round(ang / 30) % 12;
+          if (v === S.focus) return;
+          S.focus = v; renderKnob(); renderEye();
+          clearTimeout(sharpTimer);
+          if (v === 7) sharpTimer = after(() => { say('the stars snap sharp.'); complete('slider', 625, 380); }, 500);
+        }
+        $('#knob').addEventListener('pointerdown', e => { dragging = true; setFromPoint(e); e.preventDefault(); });
+        listen(window, 'pointermove', e => { if (dragging) setFromPoint(e); });
+        listen(window, 'pointerup', () => { dragging = false; });
+        $('#knob').addEventListener('wheel', e => {
+          e.preventDefault();
+          S.focus = (S.focus + (e.deltaY > 0 ? 1 : 11)) % 12; renderKnob(); renderEye();
+          clearTimeout(sharpTimer);
+          if (S.focus === 7) sharpTimer = after(() => { say('the stars snap sharp.'); complete('slider', 625, 380); }, 500);
+        }, { passive: false });
+      }
+    },
+
+    // ------------------------------------------------ LIBRARY
+    library: {
+      title: 'LIBRARY',
+      arrive: () => 'paper and dust. a ledger, a typewriter, a card catalog.',
+      draw() {
+        return `
+        <path d="M40 520 H920"/>
+        <rect x="60" y="30" width="840" height="112"/>
+        ${T(70, 46, 'CEILING CHART', 'class="tiny"')}
+        ${starsIn(60, 30, 840, 112, 44, 3, 'faint')}
+        ${LEDGER.map((n, i) => `
+          <text id="cstar${i}" x="${LEDGER_POS[i][0]}" y="${LEDGER_POS[i][1]}" text-anchor="middle">·</text>
+          <text id="cname${i}" x="${LEDGER_POS[i][0]}" y="${LEDGER_POS[i][1] + 16}" text-anchor="middle" class="tiny"></text>`).join('')}
+        <text id="namedStar" x="820" y="82" text-anchor="middle">${S.named ? '✦' : ''}</text>
+        <text id="namedName" x="820" y="98" text-anchor="middle" class="tiny">${esc(S.named)}</text>
+
+        <!-- card catalog (select) -->
+        <rect x="70" y="290" width="160" height="230"/>
+        ${[0, 1, 2, 3].map(r => [0, 1].map(c => (r === 1 && c === 0) ? '' :
+          `<rect x="${78 + c * 74}" y="${300 + r * 55}" width="70" height="48"/><rect x="${106 + c * 74}" y="${330 + r * 55}" width="14" height="5"/>`).join('')).join('')}
+        <g id="drawer" class="hot" data-label="card catalog drawer"></g>
+        <g id="cards"></g>
+
+        <!-- desk -->
+        <path d="M290 400 H700 M310 400 V520 M680 400 V520"/>
+
+        <!-- ledger (checkbox) -->
+        <rect x="300" y="290" width="110" height="106" fill="#000"/>
+        <rect x="410" y="290" width="110" height="106" fill="#000"/>
+        ${T(312, 304, 'STAR LOG', 'class="tiny"')}
+        ${LEDGER.map((n, i) => {
+          const x = i < 3 ? 308 : 418, y = i < 3 ? 326 + i * 24 : 326 + (i - 3) * 24;
+          return `<g class="hot ledger" data-i="${i}" data-label="star log · ${n.toLowerCase()}">${hit(x - 4, y - 14, 104, 20)}<text id="led${i}" x="${x}" y="${y}" class="small">[ ] ${n}</text></g>`;
+        }).join('')}
+
+        <!-- typewriter (text input) -->
+        <g id="typer" class="hot" data-label="typewriter · name a star">
+          ${hit(540, 240, 130, 160)}
+          <g id="paperG">
+            <rect id="paper" x="565" y="252" width="80" height="88" fill="#000"/>
+            ${T(571, 270, 'NAME:', 'class="tiny"')}
+            <text id="twText" x="571" y="300" class="small"></text>
+            <text id="twCaret" x="571" y="300" class="small caret">*</text>
+          </g>
+          <rect x="550" y="336" width="110" height="12" fill="#000"/>
+          <rect x="545" y="348" width="120" height="50" fill="#000"/>
+          ${[0, 1, 2].map(r => Array.from({ length: 8 }, (_, k) => `<circle cx="${557 + k * 13 + r * 3}" cy="${360 + r * 12}" r="3"/>`).join('')).join('')}
+        </g>
+
+        ${nav('dome', 'door to the dome', `<rect x="845" y="420" width="55" height="100"/><circle cx="855" cy="472" r="3" class="solid"/>${T(836, 410, 'DOME →', 'class="small"')}`, [830, 396, 80, 124])}`;
+      },
+      bind() {
+        // checkbox — ledger
+        function renderLedger() {
+          S.ledger.forEach((v, i) => {
+            const neb = i === 4;
+            $('#led' + i).textContent = (v ? (neb ? '[~] ' : '[x] ') : '[ ] ') + LEDGER[i];
+            $('#cstar' + i).textContent = v ? (neb ? '≈' : '✦') : '·';
+            $('#cname' + i).textContent = v ? LEDGER[i] : '';
+          });
+        }
+        renderLedger();
+        $$('.ledger').forEach(g => g.addEventListener('click', () => {
+          const i = +g.dataset.i;
+          S.ledger[i] = S.ledger[i] ? 0 : 1; renderLedger();
+          if (i === 4 && S.ledger[i]) say('a nebula. you can only mark it half seen.');
+          else say(S.ledger[i] ? LEDGER[i].toLowerCase() + ' lights on the ceiling.' : LEDGER[i].toLowerCase() + ' goes dim.');
+          if (S.ledger.reduce((a, b) => a + b, 0) >= 3 && !$('.token[data-id="checkbox"]')) after(() => complete('checkbox', 410, 268), 500);
+        }));
+
+        // select — card catalog drawer
+        let open = false;
+        function renderDrawer() {
+          const x = open ? 70 : 78, y = open ? 349 : 355, w = open ? 86 : 70, h = open ? 56 : 48;
+          $('#drawer').innerHTML = `${hit(76, 353, 74, 52)}
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" stroke-width="${open ? 2.5 : 1.5}"/>
+            <text x="${x + w / 2}" y="${y + 20}" text-anchor="middle" class="tiny">${S.catalog}</text>
+            <text x="${x + w / 2}" y="${y + 38}" text-anchor="middle" class="small">${open ? '▴' : '▾'}</text>`;
+          $('#cards').innerHTML = !open ? '' : CATALOGS.map((c, i) => `
+            <g class="hot card" data-c="${c}" data-label="index card · ${c.toLowerCase()}">
+              <rect x="${84 + i * 6}" y="${158 + i * 32}" width="124" height="28" fill="#000" stroke-width="${c === S.catalog ? 2.5 : 1.5}"/>
+              <text x="${94 + i * 6}" y="${176 + i * 32}" class="small">${c === S.catalog ? '› ' : '  '}${c}</text></g>`).join('');
+        }
+        renderDrawer();
+        $('#drawer').addEventListener('click', () => {
+          open = !open; renderDrawer();
+          say(open ? 'the drawer slides out. index cards fan up.' : 'you push the drawer shut.');
+        });
+        $('#cards').addEventListener('click', e => {
+          const card = e.target.closest('.card'); if (!card) return;
+          S.catalog = card.dataset.c; open = false; renderDrawer();
+          say('you file under ' + S.catalog.toLowerCase() + '. the drawer slides shut.');
+          after(() => complete('select', 150, 268), 600);
+        });
+
+        // text input — typewriter
+        const paper = $('#paperG'), text = $('#twText'), caret = $('#twCaret');
+        function renderType() {
+          text.textContent = tw.value;
+          caret.setAttribute('x', 571 + tw.value.length * 7.3);
+        }
+        tw.value = '';
+        renderType();
+        $('#typer').addEventListener('click', () => {
+          tw.focus();
+          $('#paper').setAttribute('stroke-width', 2.5);
+          say('paper fed in. type a name, press return to file it.', 5000);
+        });
+        listen(tw, 'input', () => {
+          tw.value = tw.value.toUpperCase().replace(/[^A-Z0-9 \-]/g, '');
+          if (tw.value.length > 10) {
+            tw.value = tw.value.slice(0, 10);
+            paper.classList.remove('jam'); void paper.getBBox(); paper.classList.add('jam');
+            say('the ribbon jams. ten letters at most.');
+          }
+          renderType();
+        });
+        listen(tw, 'keydown', e => {
+          if (e.key !== 'Enter') return;
+          const v = tw.value.trim();
+          if (!v) { say('the card is blank.'); return; }
+          S.named = v; store.set('named', v);
+          paper.classList.add('filed');
+          tw.blur();
+          $('#namedStar').textContent = '✦';
+          $('#namedName').textContent = v;
+          say('filed. a new star on the ceiling: ' + v.toLowerCase() + '.');
+          after(() => {
+            paper.classList.remove('filed'); tw.value = ''; renderType();
+            complete('input', 605, 228);
+          }, 900);
+        });
+        listen(tw, 'blur', () => { const p = $('#paper'); if (p) p.setAttribute('stroke-width', 1.5); });
+      }
+    },
+
+    // ------------------------------------------------ DARKROOM
+    darkroom: {
+      title: 'DARKROOM',
+      arrive: () => 'a single safelight. glass plates waiting to be developed.',
+      draw() {
+        return `
+        <path d="M40 520 H920"/>
+        <path d="M480 0 V40"/>
+        <path d="M455 40 H505 L494 70 H466 Z" class="solid"/>
+        <circle cx="480" cy="92" r="70" fill="url(#dots2)" class="glow" stroke="none"/>
+        <path d="M120 380 H840 M140 380 V520 M820 380 V520"/>
+        <g id="plates" class="hot" data-label="glass plates">
+          ${hit(170, 320, 110, 60)}
+          ${[0, 1, 2, 3, 4, 5].map(i => `<rect x="${180 + i}" y="${370 - i * 6}" width="90" height="5" fill="#000"/>`).join('')}
+          ${T(196, 400, 'PLATES', 'class="tiny"')}
+        </g>
+        <rect id="moving" class="moving" x="180" y="368" width="90" height="5" fill="#000" opacity="0"/>
+        <rect x="390" y="355" width="180" height="25" fill="#000"/>
+        ${T(398, 398, 'DEVELOPER', 'class="tiny"')}
+        <text id="swirl" x="480" y="372" text-anchor="middle" class="small"></text>
+        <path d="M400 355 L380 320 M560 355 L580 320" class="faint dash"/>
+        <rect x="370" y="130" width="220" height="190" fill="#000"/>
+        ${T(372, 124, 'PLATE', 'class="tiny"')}
+        <g id="rows"></g>
+        <text id="prog" x="480" y="430" text-anchor="middle" class="small">[····················]   0%</text>
+        ${['DEV', 'FIX', 'STOP'].map((b, i) => `<rect x="${672 + i * 46}" y="322" width="28" height="56"/><rect x="${680 + i * 46}" y="308" width="12" height="14"/>${T(672 + i * 46, 396, b, 'class="tiny"')}`).join('')}
+        ${nav('dome', 'door to the dome', `<rect x="50" y="420" width="55" height="100"/><circle cx="95" cy="472" r="3" class="solid"/>${T(46, 410, '← DOME', 'class="small"')}`, [40, 396, 80, 124])}`;
+      },
+      bind() {
+        let busy = false;
+        const ROWS = 14, COLS = 26;
+        const bar = n => '[' + '#'.repeat(n) + '·'.repeat(20 - n) + ']  ' + String(Math.round(n * 5)).padStart(3, ' ') + '%';
+        $('#plates').addEventListener('click', () => {
+          if (busy) { say('one plate at a time.'); return; }
+          busy = true;
+          $('#rows').innerHTML = '';
+          $('#prog').textContent = bar(0);
+          const mv = $('#moving');
+          mv.setAttribute('opacity', 1);
+          requestAnimationFrame(() => { mv.style.transform = 'translate(255px, -4px)'; });
+          say('you slide a plate into the developer.');
+          // indeterminate: the fixer swirls
+          const sw = ['~ ≈ ~ ≈ ~', '≈ ~ ≈ ~ ≈', '· ~ ≈ ~ ·', '~ · ~ · ~'];
+          let k = 0;
+          const swirl = setInterval(() => { const el = $('#swirl'); if (!el) return clearInterval(swirl); el.textContent = sw[k++ % sw.length]; $('#prog').textContent = '[' + '·~≈~'.repeat(5).slice(k % 4, k % 4 + 20) + ']    …'; }, 160);
+          cleanups.push(() => clearInterval(swirl));
+          const r = rng(Date.now() & 0xffff);
+          after(() => {
+            clearInterval(swirl); $('#swirl').textContent = '';
+            mv.setAttribute('opacity', 0); mv.style.transform = '';
+            let row = 0;
+            (function develop() {
+              let line = '';
+              for (let c = 0; c < COLS; c++) { const v = r(); line += v > .96 ? '*' : v > .92 ? '+' : v > .82 ? '.' : v > .78 ? '·' : ' '; }
+              $('#rows').insertAdjacentHTML('beforeend', `<text x="382" y="${152 + row * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(line)}</text>`);
+              row++;
+              $('#prog').textContent = bar(Math.round(row / ROWS * 20));
+              if (row < ROWS) after(develop, 300);
+              else {
+                busy = false;
+                say('the plate clears. a night sky, fixed in glass.');
+                after(() => complete('progress', 480, 472), 500);
+              }
+            })();
+          }, 1300);
+        });
+      }
+    },
+
+    // ------------------------------------------------ ROOF
+    roof: {
+      title: 'ROOF · WEATHER MAST',
+      arrive: () => 'wind. the whole sky. move slowly and let your eyes adjust.',
+      draw() {
+        return `
+        ${starsIn(0, 0, 960, 450, 150, 11, 'faint')}
+        ${CONST.map((c, i) => `
+          <path id="cl${i}" class="cline" d="${c.e.map(([a, b]) => `M${c.pts[a][0]} ${c.pts[a][1]} L${c.pts[b][0]} ${c.pts[b][1]}`).join(' ')}"/>
+          ${c.pts.map(([x, y]) => `<text x="${x}" y="${y + 6}" text-anchor="middle" class="bright">*</text>`).join('')}
+          <text id="cn${i}" x="${c.pts.reduce((a, p) => a + p[0], 0) / c.pts.length}" y="${Math.max(...c.pts.map(p => p[1])) + 26}" text-anchor="middle" class="small"></text>`).join('')}
+
+        <g id="moon" class="hot" data-label="the moon">
+          ${hit(130, 70, 80, 80)}
+          <circle cx="170" cy="110" r="34" fill="#000"/>
+          <circle cx="160" cy="100" r="6"/><circle cx="182" cy="120" r="4"/><circle cx="176" cy="96" r="2.5"/>
+        </g>
+
+        <g id="mast" class="hot" data-label="weather mast">
+          ${hit(810, 160, 100, 320)}
+          <path d="M860 470 V210 M840 300 H880 M846 300 L860 270 L874 300"/>
+          <g class="spin2"><path d="M830 200 H890 M860 170 V230"/><circle cx="830" cy="200" r="5"/><circle cx="890" cy="200" r="5"/><circle cx="860" cy="170" r="5"/><circle cx="860" cy="230" r="5"/></g>
+          <path d="M840 248 H880 M880 242 L890 248 L880 254"/>
+        </g>
+        ${T(780, 500, 'WIND 12kn  NNE', 'class="tiny"')}
+        ${T(780, 514, 'BARO 1013  ↘', 'class="tiny"')}
+
+        <path d="M0 470 H960"/>
+        ${Array.from({ length: 16 }, (_, i) => `<rect x="${i * 60 + 10}" y="452" width="30" height="18"/>`).join('')}
+        ${nav('dome', 'ladder down to the dome', `<path d="M80 480 V600 M110 480 V600 M80 505 H110 M80 530 H110 M80 555 H110 M80 580 H110"/>${T(122, 540, 'DOME ↓', 'class="small"')}`, [70, 476, 110, 124])}`;
+      },
+      bind() {
+        // tooltip — constellations reveal on proximity
+        let active = null, linger = null;
+        function show(i) {
+          const ln = $('#cl' + i); ln.classList.remove('on'); void ln.getBBox(); ln.classList.add('on');
+          const name = CONST[i].name, el = $('#cn' + i);
+          let n = 0;
+          (function type() { if (active !== i) return; el.textContent = name.slice(0, ++n); if (n < name.length) after(type, 40); })();
+          S.seen.add(i);
+          if (S.seen.size >= 3 && !$('.token[data-id="tooltip"]')) after(() => complete('tooltip', 480, 530), 700);
+        }
+        function hide(i) { $('#cl' + i).classList.remove('on'); $('#cn' + i).textContent = ''; }
+        listen(svg, 'pointermove', e => {
+          if (modalOpen) return;
+          const p = svgPoint(e);
+          let best = null, bd = 50;
+          CONST.forEach((c, i) => c.pts.forEach(([x, y]) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }));
+          if (best === active) return;
+          clearTimeout(linger);
+          if (active !== null) hide(active);
+          active = best;
+          if (best !== null) linger = after(() => show(best), 400);
+        });
+
+        $('#mast').addEventListener('click', () => say('the anemometer spins. barometer falling. weather, for another night.'));
+
+        // modal — the eclipse
+        let modalOpen = false;
+        $('#moon').addEventListener('click', () => {
+          if (modalOpen) return;
+          modalOpen = true;
+          if (active !== null) { hide(active); active = null; }
+          svg.insertAdjacentHTML('beforeend', `
+            <g id="modal">
+              <rect id="ovl" x="0" y="0" width="960" height="600" fill="#000" opacity=".86" stroke="none"/>
+              <rect x="0" y="0" width="960" height="600" fill="url(#dots)" opacity=".12" stroke="none" pointer-events="none"/>
+              <circle cx="480" cy="230" r="100" stroke-dasharray="2 7" stroke-width="2"/>
+              <circle cx="480" cy="230" r="80" fill="#000"/>
+              <circle cx="470" cy="215" r="10"/><circle cx="500" cy="250" r="7"/>
+              <circle id="shadow" class="slide" cx="300" cy="230" r="82" fill="#000"/>
+              <text x="480" y="360" text-anchor="middle" class="small">TOTALITY. NOTHING ELSE MOVES.</text>
+              <g class="hot choice sel" data-c="observe" data-label="observe">${hit(330, 382, 130, 40)}<rect x="335" y="386" width="120" height="30" fill="#000"/><text x="395" y="406" text-anchor="middle">[ OBSERVE ]</text></g>
+              <g class="hot choice" data-c="away" data-label="look away (esc)">${hit(495, 382, 140, 40)}<rect x="500" y="386" width="132" height="30" fill="#000"/><text x="566" y="406" text-anchor="middle">[ LOOK AWAY ]</text></g>
+            </g>`);
+          requestAnimationFrame(() => requestAnimationFrame(() => { const sh = $('#shadow'); if (sh) sh.style.transform = 'translateX(180px)'; }));
+          say('the earth’s shadow slides across the moon.');
+          $('#ovl').addEventListener('click', () => say('nothing else moves during totality. choose.'));
+          let sel = 0;
+          const choices = () => [...$$('.choice')];
+          function focusChoice(i) { sel = i; choices().forEach((c, k) => c.classList.toggle('sel', k === i)); }
+          function close(kind) {
+            const m = $('#modal'); if (m) m.remove();
+            modalOpen = false; S.keyTrap = null;
+            say(kind === 'observe' ? 'you watched the whole thing. the light comes back.' : 'you looked away. it ended anyway.');
+            after(() => complete('modal', 170, 176), 600);
+          }
+          choices().forEach((c, k) => {
+            c.addEventListener('click', e => { e.stopPropagation(); close(c.dataset.c); });
+            c.addEventListener('pointerenter', () => focusChoice(k));
+          });
+          S.keyTrap = e => {
+            if (e.key === 'Escape') { close('away'); return true; }
+            if (e.key === 'Tab' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); focusChoice(sel ? 0 : 1); return true; }
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(sel ? 'away' : 'observe'); return true; }
+            e.preventDefault(); return true;
+          };
+        });
+      }
+    }
+  };
+
+  // =====================================================================
+  //  ENGINE
+  // =====================================================================
+  function go(name) {
+    clearRoom();
+    S.room = name;
+    const R = ROOMS[name];
+    svg.innerHTML = DEFS + R.draw();
+    titleEl.textContent = '── ' + R.title + ' ──';
+    $$('[data-go]').forEach(g => g.addEventListener('click', () => go(g.dataset.go)));
+    R.bind();
+    hoverLabel = '';
+    say(R.arrive(), 4200);
+  }
+
+  let isOpen = false;
+  function enter(id, x, y) {
+    world.style.setProperty('--x', x + 'px');
+    world.style.setProperty('--y', y + 'px');
+    S.found = store.get('found', {});
+    updateCount();
+    go(byId[id].room);
+    world.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('in-world');
+    requestAnimationFrame(() => requestAnimationFrame(() => world.classList.add('open')));
+    isOpen = true;
+  }
+
+  function exit(id, x, y) {
+    if (!isOpen) return;
+    isOpen = false;
+    clearRoom();
+    world.style.setProperty('--x', x + 'px');
+    world.style.setProperty('--y', y + 'px');
+    document.body.classList.remove('in-world');
+    if (ORRERY.onReturn) ORRERY.onReturn(id);
+    requestAnimationFrame(() => world.classList.remove('open'));
+    world.setAttribute('aria-hidden', 'true');
+    setTimeout(() => { if (!isOpen) svg.innerHTML = ''; }, 800);
+  }
+
+  document.getElementById('daylight').addEventListener('click', e => {
+    if (S.keyTrap) { say('nothing else moves during totality. choose.'); return; }
+    exit(null, e.clientX, e.clientY);
+  });
+  window.addEventListener('keydown', e => {
+    if (!isOpen) return;
+    if (S.keyTrap && S.keyTrap(e)) return;
+    if (e.key === 'Escape') exit(null, innerWidth - 60, innerHeight - 24);
+  });
+
+  ORRERY.enter = enter;
+  ORRERY.exit = exit;
+  ORRERY.go = go; // handy for debugging: ORRERY.go('roof')
+  updateCount();
+})();

@@ -1,0 +1,136 @@
+// ORRERY/UI — the docs (daytime) layer.
+(function () {
+  const C = ORRERY.components;
+  const store = ORRERY.store;
+  const list = document.getElementById('components');
+  const toc = document.getElementById('toc-list');
+  let launching = false;
+
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const found = () => store.get('found', {});
+  const redact = s => s.replace(/[^ ]/g, '·');
+
+  // ---- live examples ----
+  const examples = {
+    button: () => `<button class="ds-btn" data-act>[ START ]</button>
+                   <button class="ds-btn" disabled>[ START ]</button>`,
+    toggle: () => `<button class="ds-toggle" role="switch" aria-checked="false" data-act>[○····] off</button>`,
+    checkbox: () => ['Vega', 'Deneb', 'Altair'].map(s =>
+      `<button class="ds-opt" role="checkbox" aria-checked="false" data-act>[ ] ${s}</button>`).join(''),
+    radio: () => ['Clear', 'Red', 'OIII'].map((s, i) =>
+      `<button class="ds-opt" role="radio" aria-checked="${i === 0}" data-act data-label="${s}">${i === 0 ? '(•)' : '( )'} ${s}</button>`).join(''),
+    slider: () => `<input class="ds-range" type="range" min="0" max="11" value="3" data-act aria-label="focus"><span class="out">03/12</span>`,
+    input: () => `<span class="ds-input-wrap">&gt; <input class="ds-input" placeholder="UNNAMED" maxlength="10" data-act aria-label="name"></span>`,
+    select: () => `<button class="ds-select" aria-haspopup="listbox" data-act>[ MESSIER ▾ ]</button>`,
+    tooltip: () => `<span>Constellation: <span class="ds-tip" tabindex="0" data-tip="α Lyrae · Vega" data-act>Lyra</span></span>`,
+    modal: () => `<button class="ds-btn" data-act>[ open dialog ]</button>`,
+    progress: () => `<span class="ds-progress" data-act role="progressbar" aria-valuenow="40">[########············]  40%</span>`
+  };
+
+  // small local reactions before the page turns over
+  const react = {
+    toggle(el) { const on = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', on); el.textContent = on ? '[····●] on' : '[○····] off'; },
+    checkbox(el) { const on = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', on); el.textContent = (on ? '[x] ' : '[ ] ') + el.textContent.slice(4); },
+    radio(el) {
+      el.parentNode.querySelectorAll('[role=radio]').forEach(r => { r.setAttribute('aria-checked', r === el); r.textContent = (r === el ? '(•) ' : '( ) ') + r.dataset.label; });
+    },
+    select(el) { el.textContent = '[ MESSIER ▴ ]'; }
+  };
+
+  function section(c) {
+    const f = found()[c.id];
+    return `
+    <section id="c-${c.id}" class="comp">
+      <h2><span class="num">${c.n}</span>${esc(c.name)}</h2>
+      <p class="job">${esc(c.job)}</p>
+      <div class="example" data-id="${c.id}">${examples[c.id]()}</div>
+      <div class="states">${c.states.map(([g, l]) => `<div><code>${esc(g)}</code><small>${esc(l)}</small></div>`).join('')}</div>
+      <table class="spec"><tr><th>property</th><th>value</th></tr>
+        ${c.specs.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
+      </table>
+      <p class="note ${f ? 'found' : ''}">† <span class="note-text">${esc(f ? c.note : redact(c.note))}</span>${f ? `<span class="where">recovered in ${esc(c.where)}</span>` : ''}</p>
+    </section>`;
+  }
+
+  list.innerHTML = C.map(section).join('');
+  toc.innerHTML = C.map(c => `<a href="#c-${c.id}">${c.n} ${esc(c.name)}</a>`).join('');
+
+  // ---- launching into the world ----
+  function launch(id, x, y, delay) {
+    if (launching) return;
+    launching = true;
+    setTimeout(() => { ORRERY.enter(id, x, y); launching = false; }, delay);
+  }
+
+  list.querySelectorAll('.example').forEach(box => {
+    const id = box.dataset.id;
+    box.addEventListener('click', e => {
+      const el = e.target.closest('[data-act]');
+      if (!el) return;
+      if (react[id]) react[id](el);
+      launch(id, e.clientX, e.clientY, id === 'input' ? 700 : 380);
+    });
+    if (id === 'slider') {
+      const r = box.querySelector('input'), out = box.querySelector('.out');
+      r.addEventListener('input', () => { out.textContent = String(+r.value + 1).padStart(2, '0') + '/12'; });
+    }
+    if (id === 'input') {
+      box.querySelector('input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { const rc = e.target.getBoundingClientRect(); launch(id, rc.left, rc.top, 100); }
+      });
+    }
+  });
+
+  // the progress bar quietly runs, as if waiting for something
+  (function loopProgress() {
+    const el = list.querySelector('.ds-progress');
+    let v = 8;
+    setInterval(() => {
+      v = (v + 1) % 21;
+      el.textContent = '[' + '#'.repeat(v) + '·'.repeat(20 - v) + ']  ' + String(v * 5).padStart(3, ' ') + '%';
+      el.setAttribute('aria-valuenow', v * 5);
+    }, 600);
+  })();
+
+  // ---- counter + corner star ----
+  function updateCount() {
+    const n = Object.keys(found()).length;
+    document.getElementById('count').textContent = `notes recovered: ${n}/10`;
+    document.getElementById('corner').classList.toggle('awake', n > 0);
+  }
+  ORRERY.updateCount = updateCount;
+  updateCount();
+
+  // ---- coming back from the world ----
+  ORRERY.onReturn = function (id) {
+    updateCount();
+    if (!id) return;
+    // notes found elsewhere on this trip appear quietly
+    const f = found();
+    ORRERY.components.forEach(k => {
+      if (k.id === id || !f[k.id]) return;
+      const n = document.querySelector('#c-' + k.id + ' .note');
+      if (n && !n.classList.contains('found')) {
+        n.classList.add('found');
+        n.querySelector('.note-text').textContent = k.note;
+        n.insertAdjacentHTML('beforeend', `<span class="where">recovered in ${esc(k.where)}</span>`);
+      }
+    });
+    const sec = document.getElementById('c-' + id);
+    if (!sec) return;
+    sec.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const c = ORRERY.byId[id];
+    const note = sec.querySelector('.note');
+    if (note.classList.contains('found')) return;
+    const text = note.querySelector('.note-text');
+    note.classList.add('found');
+    // type the note in over its redaction
+    let i = 0;
+    setTimeout(function type() {
+      i++;
+      text.textContent = c.note.slice(0, i) + redact(c.note.slice(i));
+      if (i < c.note.length) setTimeout(type, 28);
+      else note.insertAdjacentHTML('beforeend', `<span class="where">recovered in ${esc(c.where)}</span>`);
+    }, 800);
+  };
+})();

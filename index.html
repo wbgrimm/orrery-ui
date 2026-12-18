@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORRERY/UI v0.3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="corner" aria-hidden="true">*</div>
+
+<aside id="toc">
+  <div class="brand">ORRERY/UI<span>v0.3</span></div>
+  <nav>
+    <a href="#intro">00 Intro</a>
+    <a href="#tokens">00 Tokens</a>
+    <div id="toc-list"></div>
+  </nav>
+  <div class="count" id="count">notes recovered: 0/10</div>
+</aside>
+
+<main>
+  <section id="intro">
+    <pre class="rule">┌──────────────────────────────────────────────────────────┐
+│  ORRERY/UI                                         v0.3  │
+│  a minimal interface kit                                 │
+└──────────────────────────────────────────────────────────┘</pre>
+    <p>ORRERY/UI is a small monochrome component kit. Ten components, two colors, one typeface. It is meant to be readable in low light.</p>
+    <p>Every component below is live. Try one.</p>
+    <p class="meta">last updated: 41 nights ago · maintainer: the keeper · status: unmaintained</p>
+  </section>
+
+  <section id="tokens">
+    <h2><span class="num">00</span> Tokens</h2>
+    <table class="spec">
+      <tr><th>token</th><th>value</th><th>use</th></tr>
+      <tr><td>--sky</td><td><span class="sw sw-sky"></span> #000</td><td>background, inverted</td></tr>
+      <tr><td>--chalk</td><td><span class="sw sw-chalk"></span> #fff</td><td>foreground, inverted</td></tr>
+      <tr><td>--plate</td><td><span class="sw sw-plate"></span> dither 25%</td><td>the only gray. never a hex.</td></tr>
+      <tr><td>--lamp</td><td><span class="sw sw-lamp"></span> 1px dashed</td><td>focus ring</td></tr>
+      <tr><td>type</td><td colspan="2">JetBrains Mono · 14/22 · 1ch grid</td></tr>
+      <tr><td>motion</td><td colspan="2">stepped. steps(n). nothing glides.</td></tr>
+    </table>
+  </section>
+
+  <div id="components"></div>
+
+  <footer>
+    <pre>────────────────────────────────────────────────────────────
+© the keeper · maintained irregularly · best viewed after dark</pre>
+  </footer>
+</main>
+
+<!-- the other side -->
+<div id="world" aria-hidden="true">
+  <svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Meridian Observatory"></svg>
+  <div class="hud" id="roomTitle"></div>
+  <div class="hud" id="wcount"></div>
+  <div class="hud" id="status" aria-live="polite"></div>
+  <button class="hud" id="daylight">esc · daylight</button>
+  <input id="tw" type="text" autocomplete="off" spellcheck="false" aria-label="typewriter">
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/docs.js"></script>
+</body>
+</html>
