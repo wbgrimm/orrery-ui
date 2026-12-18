@@ -156,7 +156,16 @@ The centerpiece isn't one of the ten components. It's built from two of them: th
 - **In the dome:** with the shutter closed it stays white and inert. Once the shutter is open, hovering the telescope or the eyepiece inset lights it in the **seated filter's color**: Clear `#ffe7a3` (starlight), Red `#ff3b30`, OIII `#2fe0c5`, H-alpha `#ff2f7d`.
 - **Looking through:** a full-screen eyepiece. The **sky stays white on black**; the instrument is drawn in the filter's color, in two layers. The **ring** (circle, crosshair, center circle) *fades* to a new filter color; the **panel** outside it (coordinates, filter selector, focus slider, star count) *cuts* instantly. Drag or use the arrow keys to look around, scroll or use −/+ to focus, and Esc to step back.
 - **Depth:** the sky has **12 layers**, one per focus setting, like real stars at different distances. A star is sharpest when the focus matches its layer and softens the further away you turn, through the same stages as the dome eyepiece (`·` → `∙` → `+` → `*` → `✦`). Far-off layers dim. Blur is shown only by smaller, dimmer glyphs, never by circles. Turning the knob sweeps a plane of sharpness through the sky.
-- **Twelve named stars, one per layer:** each surfaces faintly one step before its layer (no ring) and is **collectable only on its own layer**, the only time it gets a pulsing ring. **A pulsing ring always means: hover to collect.** Hovering collects it at once, even if the cursor was already resting on it while you focused: hover it and it takes the filter's color, shows its name, and **STARS 0/12** at the top counts up. The panel shows `LAYER n · ✦ UNFOUND / ✓ NAME`. Collected stars stay visible at any focus and persist between visits. Vega sits in the opening view on the starting layer.
+- **Twelve named stars, one per layer:** each surfaces faintly one step before its layer (no ring) and is **collectable only on its own layer**, the only time it gets a pulsing ring. **A pulsing ring always means: hover to collect.** Hovering collects it at once, even if the cursor was already resting on it while you focused: hover it and it takes the filter's color, shows its name, and **STARS 0/12** at the top counts up. Each star also needs a **specific filter**: its pulsing ring glows in that filter's color (three stars per filter), so the ring tells you both *now* and *how*. With the wrong filter seated, hovering says which filter it needs. **A collected star keeps the color of the filter that caught it**, so the finished sky is a color-coded record of how you found everything.
+
+  | Filter | Stars |
+  |---|---|
+  | Clear (pale gold) | Vega, Deneb, Altair |
+  | Red | Albireo, Sheliak, Gienah |
+  | OIII (teal) | ε Lyrae, Sadr, Alshain |
+  | H-alpha (rose) | Fawaris, Sulafat, Tarazed |
+
+  The panel shows `LAYER n · ✦ UNFOUND / ✓ NAME`. Collected stars stay visible at any focus and persist between visits. Vega sits in the opening view on the starting layer.
 - **Filters reveal things** under the crosshair:
   - Red: Mars's markings and polar cap (needs sharp focus)
   - OIII: the ring of the planetary nebula NGC 6826

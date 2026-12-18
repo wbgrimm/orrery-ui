@@ -176,12 +176,13 @@
   // how sharp a star is depends on its distance from the focus plane: d = |focus − layer|
   const stageFor = d => d === 0 ? 4 : d === 1 ? 3 : d === 2 ? 2 : d <= 4 ? 1 : 0;
   const dimFor = d => d >= 5 ? .3 : d >= 3 ? .6 : 1;
-  // twelve named stars, one per depth layer. each surfaces faintly one step away and is collectable only when sharp.
+  // twelve named stars, one per depth layer. each surfaces faintly one step away, and on its own layer
+  // its pulsing ring glows in the color of the filter (f) needed to collect it. three per filter.
   const NAMED = [
-    { n: 'ALBIREO', x: 40, y: -420, layer: 0 }, { n: 'ε LYRAE', x: -170, y: -260, layer: 1 }, { n: 'VEGA', x: -150, y: -90, layer: 2 },
-    { n: 'SHELIAK', x: -380, y: -330, layer: 3 }, { n: 'FAWARIS', x: 960, y: -120, layer: 4 }, { n: 'DENEB', x: 380, y: 170, layer: 5 },
-    { n: 'SULAFAT', x: -90, y: -560, layer: 6 }, { n: 'SADR', x: 560, y: 30, layer: 7 }, { n: 'ALSHAIN', x: -960, y: 520, layer: 8 },
-    { n: 'ALTAIR', x: -520, y: 380, layer: 9 }, { n: 'GIENAH', x: 840, y: 330, layer: 10 }, { n: 'TARAZED', x: -700, y: 160, layer: 11 }
+    { n: 'ALBIREO', x: 40, y: -420, layer: 0, f: 1 }, { n: 'ε LYRAE', x: -170, y: -260, layer: 1, f: 2 }, { n: 'VEGA', x: -150, y: -90, layer: 2, f: 0 },
+    { n: 'SHELIAK', x: -380, y: -330, layer: 3, f: 1 }, { n: 'FAWARIS', x: 960, y: -120, layer: 4, f: 3 }, { n: 'DENEB', x: 380, y: 170, layer: 5, f: 0 },
+    { n: 'SULAFAT', x: -90, y: -560, layer: 6, f: 3 }, { n: 'SADR', x: 560, y: 30, layer: 7, f: 2 }, { n: 'ALSHAIN', x: -960, y: 520, layer: 8, f: 2 },
+    { n: 'ALTAIR', x: -520, y: 380, layer: 9, f: 0 }, { n: 'GIENAH', x: 840, y: 330, layer: 10, f: 1 }, { n: 'TARAZED', x: -700, y: 160, layer: 11, f: 3 }
   ];
   // things the filters reveal, centered at (x, y) in sky space
   const FEATURES = [
@@ -223,7 +224,7 @@
     const q = sel => el.querySelector(sel), qa = sel => el.querySelectorAll(sel);
     titleEl.textContent = '── TELESCOPE ──';
     nameIt('INSTRUMENT', 'a composite: the filter wheel is a radio group, the focus knob is a slider', 6000);
-    say('drag to look around · scroll to focus through 12 layers of depth · each layer hides one named star. hover it when sharp to collect it.', 6000);
+    say('drag to look around · scroll to focus through 12 layers of depth · each layer hides one named star. the color of its ring tells you which filter collects it.', 6000);
 
     // ----- the field stars: built once, restyled as focus changes so their size eases -----
     q('#skyStars').innerHTML = SKY.map(st =>
@@ -243,9 +244,9 @@
     q('#skyNamed').innerHTML = NAMED.map((st, i) => `
       <g class="nstar" data-i="${i}">
         <circle class="nhit" cx="${st.x}" cy="${st.y - 5}" r="20"/>
-        <circle class="nring" cx="${st.x}" cy="${st.y - 5}" r="13"/>
+        <circle class="nring" cx="${st.x}" cy="${st.y - 5}" r="13" style="stroke:${FILTERS[st.f].color}"/>
         <text class="nglyph" x="${st.x}" y="${st.y}" text-anchor="middle"></text>
-        <text class="nname tiny" x="${st.x}" y="${st.y + 20}" text-anchor="middle">${esc(st.n)}</text>
+        <text class="nname tiny" x="${st.x}" y="${st.y + 20}" text-anchor="middle" style="fill:${FILTERS[st.f].color}"></text>
       </g>`).join('');
     function drawNamed() {
       qa('#skyNamed .nstar').forEach(g => {
@@ -257,10 +258,13 @@
         const k = got ? Math.max(2, stageFor(d)) : stageFor(d);
         const t = g.querySelector('.nglyph');
         t.textContent = STAGE_GLYPH[k]; t.style.fontSize = (STAGE_SIZE[k] + 1) + 'px';
+        // once collected, the star keeps the color of the filter it needed
+        t.style.fill = got ? FILTERS[st.f].color : '';
+        g.querySelector('.nname').textContent = got ? st.n : '';
       });
     }
     // one rule: a pulsing ring = this star is on the current layer = hovering it collects it.
-    const tooSoft = new Set();
+    const tooSoft = new Set(), wrongFilter = new Set();
     let pointer = null;                                   // last known cursor position, for stars that sharpen under it
     function collect(g) {
       const st = NAMED[+g.dataset.i];
@@ -272,7 +276,12 @@
     function touch(g) {
       const st = NAMED[+g.dataset.i];
       if (!g.classList.contains('out') || S.stars.has(st.n)) return;
-      if (g.classList.contains('ready')) { collect(g); return; }
+      if (g.classList.contains('ready')) {
+        if (S.filter === st.f) { collect(g); return; }
+        const key = st.n + ':' + S.filter;
+        if (!wrongFilter.has(key)) { wrongFilter.add(key); say(`its ring glows ${FILTERS[st.f].name === 'CLEAR' ? 'pale gold' : FILTERS[st.f].name.toLowerCase()}. this one only shows its name through the ${FILTERS[st.f].name} filter.`); }
+        return;
+      }
       if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
     }
     qa('#skyNamed .nstar').forEach(g => {
@@ -284,7 +293,7 @@
       if (!pointer) return;
       const hitEl = document.elementFromPoint(pointer.x, pointer.y);
       const g = hitEl && hitEl.closest && hitEl.closest('#skyNamed .nstar');
-      if (g && g.classList.contains('ready')) collect(g);
+      if (g && g.classList.contains('ready') && S.filter === NAMED[+g.dataset.i].f) collect(g);
     }
 
     function drawFeatures() {
@@ -386,6 +395,7 @@
       identify('radio');
       S.filter = i; setFilterColor();
       drawPanel(); drawFeatures(); dome.renderWheel(); dome.renderEye();
+      checkUnderPointer();
       say('click. the ' + FILTERS[i].name.toLowerCase() + ' filter swings into the light path.');
       after(look, 400);
       if (i !== 0) recover('radio', null, null);

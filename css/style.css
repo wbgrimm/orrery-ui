@@ -383,7 +383,7 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 @keyframes nring { 0%, 100% { opacity: .15; transform: scale(.85); } 50% { opacity: .5; transform: scale(1.05); } }
 #scope .nname { opacity: 0; transition: opacity .4s ease; }
 #scope .nstar.got .nring { display: none; }
-#scope .nstar.got .nglyph, #scope .nstar.got .nname { fill: var(--filter); }
+
 #scope .nstar.got .nname { opacity: 1; }
 #scope .scope-btn { cursor: pointer; }
 #scope .scope-btn:hover text { text-decoration: underline; }
