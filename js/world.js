@@ -240,6 +240,7 @@
       <g class="nstar" data-i="${i}">
         <circle class="nhit" cx="${st.x}" cy="${st.y - 5}" r="20"/>
         <circle class="nring" cx="${st.x}" cy="${st.y - 5}" r="13" style="stroke:${FILTERS[st.f].color}"/>
+        <circle class="ndwell" cx="${st.x}" cy="${st.y - 5}" r="13" style="stroke:${FILTERS[st.f].color}"/>
         <text class="nglyph" x="${st.x}" y="${st.y}" text-anchor="middle"></text>
         <text class="nname tiny" x="${st.x}" y="${st.y + 20}" text-anchor="middle" style="fill:${FILTERS[st.f].color}"></text>
       </g>`).join('');
@@ -250,7 +251,7 @@
         g.classList.toggle('out', got || d <= 1);
         g.classList.toggle('ready', d === 0);
         g.classList.toggle('got', got);
-        const k = got ? Math.max(2, stageFor(d)) : stageFor(d);
+        const k = got ? 4 : stageFor(d);
         const t = g.querySelector('.nglyph');
         t.textContent = STAGE_GLYPH[k]; t.style.fontSize = (STAGE_SIZE[k] + 1) + 'px';
         // once collected, the star keeps the color of the filter it needed
@@ -258,9 +259,15 @@
         g.querySelector('.nname').textContent = got ? st.n : '';
       });
     }
-    // one rule: a pulsing ring = this star is on the current layer = hovering it collects it.
+    // one rule: a star is collectable when its ring pulses (you are on its layer) AND the seated filter
+    // matches the ring's color. hold the cursor on it for a moment; a line traces the ring; then it's yours.
+    const HOLD = 900;
     const tooSoft = new Set(), wrongFilter = new Set();
-    let pointer = null;                                   // last known cursor position, for stars that sharpen under it
+    let pointer = null, hold = null;
+    function canCollect(g) {
+      const st = NAMED[+g.dataset.i];
+      return g.classList.contains('ready') && S.filter === st.f && !S.stars.has(st.n);
+    }
     function collect(g) {
       const st = NAMED[+g.dataset.i];
       if (S.stars.has(st.n)) return;
@@ -268,27 +275,42 @@
       drawNamed(); drawPanel();
       say(`${st.n.toLowerCase()} · collected. ${S.stars.size}/12 stars.` + (S.stars.size === 12 ? ' every named star in this sky.' : ''), 4000);
     }
+    function cancelHold() {
+      if (!hold) return;
+      clearTimeout(hold.t); hold.g.classList.remove('holding'); hold = null;
+    }
+    function startHold(g) {
+      if (hold && hold.g === g) return;
+      cancelHold();
+      g.classList.add('holding');
+      hold = { g, t: setTimeout(() => { const gg = hold.g; cancelHold(); if (canCollect(gg)) collect(gg); }, HOLD) };
+    }
     function touch(g) {
       const st = NAMED[+g.dataset.i];
       if (!g.classList.contains('out') || S.stars.has(st.n)) return;
-      if (g.classList.contains('ready')) {
-        if (S.filter === st.f) { collect(g); return; }
+      if (!g.classList.contains('ready')) {
+        if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
+        return;
+      }
+      if (S.filter !== st.f) {
         const key = st.n + ':' + S.filter;
         if (!wrongFilter.has(key)) { wrongFilter.add(key); say(`its ring glows ${FILTERS[st.f].name === 'CLEAR' ? 'pale gold' : FILTERS[st.f].name.toLowerCase()}. this one only shows its name through the ${FILTERS[st.f].name} filter.`); }
         return;
       }
-      if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
+      startHold(g);
     }
     qa('#skyNamed .nstar').forEach(g => {
       g.addEventListener('pointerenter', () => touch(g));
-      g.addEventListener('pointermove', () => touch(g));
+      g.addEventListener('pointerleave', () => { if (hold && hold.g === g) cancelHold(); });
     });
-    // after a focus change, collect a ready star that is already under the cursor
+    // after focus or filter changes: a hold in progress stops if the star is no longer collectable,
+    // and a star that just became collectable under a resting cursor starts its hold (never an instant grab)
     function checkUnderPointer() {
+      if (hold && !canCollect(hold.g)) cancelHold();
       if (!pointer) return;
       const hitEl = document.elementFromPoint(pointer.x, pointer.y);
       const g = hitEl && hitEl.closest && hitEl.closest('#skyNamed .nstar');
-      if (g && g.classList.contains('ready') && S.filter === NAMED[+g.dataset.i].f) collect(g);
+      if (g) touch(g);
     }
 
     function drawFeatures() {
