@@ -19,9 +19,9 @@ ORRERY.components = [
   {
     id: 'checkbox', n: '03', name: 'Checkbox', object: 'Star pins in the ceiling chart', job: 'Mark any number of things, each on its own.',
     room: 'library', where: 'the library', rest: 'empty', act: 'pinned',
-    states: [['empty', 'unchecked · empty hole'], ['pinned', 'checked · pinned'], ['half', 'indeterminate · half-in']],
-    specs: [['group', 'independent pins'], ['maximum', '6 pins'], ['lines', 'trace in the order pinned'], ['half-in', 'nebulae, until seen'], ['undo', 'pull the pin']],
-    note: 'The indeterminate pin is for nebulae. Some things are only half seen.'
+    states: [['empty', 'unchecked · empty hole'], ['pinned', 'checked · pinned']],
+    specs: [['group', 'independent pins'], ['maximum', '6 pins'], ['lines', 'trace in the order pinned'], ['sixth pin', 'closes the loop'], ['undo', 'pull the pin']],
+    note: 'Six pins at most. The keeper never drew a sky with more.'
   },
   {
     id: 'radio', n: '04', name: 'Radio group', object: 'Telescope filter wheel', job: 'Pick exactly one from a visible set.',

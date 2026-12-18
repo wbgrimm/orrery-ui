@@ -101,8 +101,8 @@ Each entry gives the object, how the interaction plays, how the component's **st
 ### 3. Checkbox → Star pins in the ceiling chart
 *Library*
 - **Interaction:** the ceiling chart is a wide, two-dimensional field of twelve stars laid out roughly as in the summer sky (Lyra, Cygnus, Aquila), so pins can make real shapes. Every star on it is a checkbox: push a pin in, pull it out, each on its own. Pins are **joined by lines in the order you place them**, so checking stars draws a constellation. **Six pins at most**; a seventh is refused.
-- **States:** unchecked = empty hole · checked = a filled pin (no stem), numbered in order, with the line running to it · **indeterminate** = the nebula (NGC 6826) only takes a pin half-way until you've seen it through the telescope (OIII). A half pin can't join the lines.
-- **Completes:** the sixth pin finishes the constellation and feeds paper into the typewriter.
+- **States:** unchecked = empty hole · checked = a filled pin (no stem), numbered in order, with the line running to it.
+- **Completes:** the sixth pin closes the loop back to the first, finishing the constellation as a closed shape, and feeds paper into the typewriter. The poster and the telescope copy are closed shapes too.
 
 ### 4. Radio group → Telescope filter wheel
 *Dome*
@@ -172,7 +172,6 @@ The centerpiece isn't one of the ten components. It's built from two of them: th
   - H-alpha: the IC 1396 hydrogen cloud
 
   The star you named on the typewriter is up there too.
-- **Across rooms:** seeing NGC 6826 through OIII lets its pin in the library go all the way in. Before that it can only go half-way (indeterminate).
 - **Shared state:** filter and focus inside the telescope are the same as on the wheel and knob in the dome.
 
 ## 6. Moving between the worlds

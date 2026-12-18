@@ -18,7 +18,6 @@
     found: store.get('found', {}),
     shutter: false, filter: 0, focus: 2,
     path: [],              // ceiling-chart pins, in the order placed: they trace the constellation
-    half: false,           // the nebula's pin, half-in (indeterminate) until it's been seen through the telescope
     paper: false,          // the typewriter only has paper once the constellation is complete
     poster: store.get('poster', null),   // { name, pts } — the constellation hung on the library wall
     catalog: 'MESSIER',
@@ -339,7 +338,7 @@
           if (S.poster) {
             const P = S.poster.pts, cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
             const sp = P.map(([x, y]) => [ft.x + (x - cx) * 0.8, ft.y + (y - cy) * 0.8]);
-            out += `<path d="${sp.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')}" opacity=".45" stroke-width="1"/>`;
+            out += `<path d="${sp.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')} Z" opacity=".45" stroke-width="1"/>`;
             out += sp.map(([x, y]) => `<text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="middle" style="font-size:15px">✦</text>`).join('');
             out += lbl(Math.max(...sp.map(p => p[1])) + 26, S.poster.name);
           }
@@ -464,10 +463,7 @@
       if (seen.has(key)) return;
       seen.add(key);
       say(on ? ft.found : ft.hint, 6000);
-      if (on && ft.id === 'nebula' && !S.nebulaSeen) {
-        S.nebulaSeen = true;
-        say('NGC 6826 logged. its pin in the library will go all the way in now.', 5000);
-      }
+      if (on && ft.id === 'nebula') S.nebulaSeen = true;
     }
     function setFilter(i) {
       if (i === S.filter) return;
@@ -543,10 +539,10 @@
   // laid out in two dimensions, roughly as the stars sit in the summer sky, so pins can make shapes
   const CHART = [
     ['VEGA', 140, 80], ['ε LYRAE', 196, 54], ['SHELIAK', 128, 146], ['SULAFAT', 206, 170],
-    ['FAWARIS', 330, 104], ['NGC 6826', 404, 56], ['DENEB', 496, 68], ['SADR', 440, 130],
+    ['FAWARIS', 330, 104], ['SUALOCIN', 404, 56], ['DENEB', 496, 68], ['SADR', 440, 130],
     ['GIENAH', 548, 160], ['ALBIREO', 330, 204], ['TARAZED', 520, 210], ['ALTAIR', 604, 196]
   ];
-  const NEB = CHART.findIndex(c => c[0] === 'NGC 6826'), MAX_PINS = 6;
+  const MAX_PINS = 6;
   const CATALOGS = ['MESSIER', 'CALDWELL', 'HERSCHEL', 'NGC'];
   const CONST = [
     { name: 'THE LANTERN', pts: [[330, 90], [360, 66], [390, 90], [385, 150], [335, 150], [360, 182]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [3, 5], [4, 5]] },
@@ -827,7 +823,7 @@
         ${T(70, 40, 'CEILING CHART', 'class="tiny"')}
         ${starsIn(60, 24, 600, 212, 70, 3, 'faint')}
         <path id="chartLines" stroke-width="1.2"/>
-        ${CHART.map(([n], i) => `<g class="hot obj pin" data-i="${i}" data-label="pin · ${n.toLowerCase()}${i === NEB ? ' (a nebula)' : ''}"></g>`).join('')}
+        ${CHART.map(([n], i) => `<g class="hot obj pin" data-i="${i}" data-label="pin · ${n.toLowerCase()}"></g>`).join('')}
         ${T(650, 40, '', 'id="pinCount" class="tiny" text-anchor="end"')}
 
         <!-- the poster: your constellation, kept -->
@@ -872,15 +868,14 @@
         function renderChart() {
           $$('.pin').forEach(g => {
             const i = +g.dataset.i, [name, x, y] = CHART[i];
-            const order = S.path.indexOf(i), on = order >= 0, half = i === NEB && S.half && !on;
-            const head = on ? `<circle cx="${x}" cy="${y}" r="6" class="solid"/>`
-              : half ? `<circle cx="${x}" cy="${y}" r="6" fill="#000"/><path d="M${x - 6} ${y} A6 6 0 0 0 ${x + 6} ${y} Z" class="solid"/>`
-              : `<circle cx="${x}" cy="${y}" r="6" fill="#000"/>`;
+            const order = S.path.indexOf(i), on = order >= 0;
+            const head = on ? `<circle cx="${x}" cy="${y}" r="6" class="solid"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="#000"/>`;
             g.innerHTML = `${hit(x - 26, y - 20, 52, 40)}${head}
               ${on ? `<text x="${x + 10}" y="${y - 7}" class="tiny star-lit">${order + 1}</text>` : ''}
-              <text x="${x}" y="${y + 20}" text-anchor="middle" class="tiny star-lit">${on ? name : half ? name + ' · half seen' : ''}</text>`;
+              <text x="${x}" y="${y + 20}" text-anchor="middle" class="tiny star-lit">${on ? name : ''}</text>`;
           });
-          $('#chartLines').setAttribute('d', S.path.map((i, k) => (k ? 'L' : 'M') + CHART[i][1] + ' ' + CHART[i][2]).join(' '));
+          // pins join in order; the sixth closes the loop back to the first
+          $('#chartLines').setAttribute('d', S.path.map((i, k) => (k ? 'L' : 'M') + CHART[i][1] + ' ' + CHART[i][2]).join(' ') + (S.path.length === MAX_PINS ? ' Z' : ''));
           $('#pinCount').textContent = `PINS ${S.path.length}/${MAX_PINS}`;
         }
         function renderTyper() {
@@ -902,7 +897,7 @@
           $('#poster').innerHTML = `
             <rect x="690" y="40" width="190" height="140" fill="#000" stroke-width="2"/>
             <rect x="697" y="47" width="176" height="104"/>
-            <path d="${pp.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')}" stroke-width="1"/>
+            <path d="${pp.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')} Z" stroke-width="1"/>
             ${pp.map(([x, y]) => `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" style="font-size:12px">✦</text>`).join('')}
             ${T(785, 170, P.name, 'class="small" text-anchor="middle"')}`;
         }
@@ -915,17 +910,12 @@
             identify('checkbox');
             S.path.splice(at, 1);
             say(`you pull the pin out of ${name}. the line closes up around it.`);
-          } else if (i === NEB && !S.nebulaSeen) {
-            identify('checkbox', 'this one can only be half checked');
-            S.half = !S.half;
-            say(S.half ? 'the pin only goes half-way into the nebula. half seen, so no line can reach it. the telescope might show it whole.' : 'you pull the half pin out of the nebula.');
           } else if (S.path.length >= MAX_PINS) {
             identify('checkbox', `${MAX_PINS} pins at most`);
             say('the chart takes six pins at most. pull one to move it.');
             return;
           } else {
             identify('checkbox');
-            if (i === NEB) S.half = false;
             S.path.push(i);
             say(S.path.length === 1 ? `pinned: ${name}. pin another and a line will run between them.` : `pinned: ${name}. the line runs on to it. ${S.path.length}/${MAX_PINS}.`);
           }
@@ -933,7 +923,7 @@
           S.paper = S.path.length === MAX_PINS;
           renderChart(); renderTyper();
           if (S.paper && !wasFed) {
-            say('six pins. a constellation. paper feeds into the typewriter: name what you drew.', 5000);
+            say('six pins. the line closes back to the first: a constellation. paper feeds into the typewriter, so name what you drew.', 5000);
             recover('checkbox', null, null);
           } else if (!S.paper && wasFed) {
             tw.blur(); tw.value = ''; renderType();
