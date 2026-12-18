@@ -378,7 +378,12 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #scope .nring { stroke-width: 1; opacity: .35; animation: nring 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 #scope .nstar.out:not(.ready):not(.got) { opacity: .45; }
 #scope .nstar.ready .nring { stroke-width: 1.5; animation-duration: 1.4s; }
-/* hold to collect: a line traces the ring in the filter's color while the cursor rests on the star */
+/* the aiming circle thickens while it holds a star */
+#scope #reticle { transition: stroke-width .25s ease; }
+#scope #reticle.locked { stroke-width: 2.6; }
+/* named stars are aimed at, not pointed at */
+#scope .nstar.out { pointer-events: none; cursor: inherit; }
+/* hold to collect: a line traces the ring in its filter's color while the star sits in the aiming circle */
 #scope .ndwell { fill: none; stroke-width: 2; stroke-dasharray: 82; stroke-dashoffset: 82; opacity: 0;
   transform-box: fill-box; transform-origin: center; transform: rotate(-90deg); }
 #scope .nstar.holding .ndwell { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .9s linear, opacity .12s ease; }

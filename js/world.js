@@ -199,6 +199,7 @@
   function openScope(dome) {
     const seen = new Set();
     const ox = 480, oy = 290, R = 250;          // the field of view, in scope-svg units
+    const AIM_R = 26, AIM = 14, SNAP = 30;       // aiming circle radius; how close a star must sit to count; release snap distance
     let px = 0, py = 0;                          // where in the sky the reticle points
     const el = document.createElement('div');
     el.id = 'scope';
@@ -211,8 +212,8 @@
       <!-- the ring: fades to a new filter color -->
       <g id="ring">
         <circle cx="${ox}" cy="${oy}" r="${R}"/>
-        <path d="M${ox - R} ${oy} H${ox - 18} M${ox + 18} ${oy} H${ox + R} M${ox} ${oy - R} V${oy - 18} M${ox} ${oy + 18} V${oy + R}" stroke-width=".6" opacity=".55"/>
-        <circle cx="${ox}" cy="${oy}" r="8" stroke-width="1"/>
+        <path d="M${ox - R} ${oy} H${ox - 34} M${ox + 34} ${oy} H${ox + R} M${ox} ${oy - R} V${oy - 34} M${ox} ${oy + 34} V${oy + R}" stroke-width=".6" opacity=".55"/>
+        <circle id="reticle" cx="${ox}" cy="${oy}" r="${AIM_R}" stroke-width="1.2"/>
       </g>
       <!-- the panel outside the ring: cuts to a new filter color -->
       <g id="panel"></g>
@@ -221,7 +222,7 @@
     const q = sel => el.querySelector(sel), qa = sel => el.querySelectorAll(sel);
     titleEl.textContent = '── TELESCOPE ──';
     nameIt('INSTRUMENT', 'a composite: the filter wheel is a radio group, the focus knob is a slider', 6000);
-    say('drag to look around · turn the knob or scroll to focus through 12 layers of depth · each layer hides one named star. the color of its ring tells you which filter collects it.', 6000);
+    say('drag to look around · turn the knob or scroll to focus through 12 layers of depth · each layer hides one named star. put the center circle around its pulsing ring, with the filter its color asks for.', 6000);
 
     // ----- the field stars: built once, restyled as focus changes so their size eases -----
     q('#skyStars').innerHTML = SKY.map(st =>
@@ -261,14 +262,16 @@
         g.querySelector('.nname').textContent = got ? st.n : '';
       });
     }
-    // one rule: a star is collectable when its ring pulses (you are on its layer) AND the seated filter
-    // matches the ring's color. hold the cursor on it for a moment; a line traces the ring; then it's yours.
+    // one rule: aim the center circle around a star's pulsing ring. it collects when the ring pulses
+    // (you're on its layer), the seated filter matches the ring's color, and you hold it there a moment.
     const HOLD = 900;
     const tooSoft = new Set(), wrongFilter = new Set();
-    let pointer = null, hold = null;
+    let hold = null;
+    const ringAt = st => [st.x, st.y - 5];
+    const aimed = st => { const [x, y] = ringAt(st); return Math.hypot(x - px, y - py) <= AIM; };
     function canCollect(g) {
       const st = NAMED[+g.dataset.i];
-      return g.classList.contains('ready') && S.filter === st.f && !S.stars.has(st.n);
+      return g.classList.contains('ready') && S.filter === st.f && !S.stars.has(st.n) && aimed(st);
     }
     function collect(g) {
       const st = NAMED[+g.dataset.i];
@@ -277,42 +280,43 @@
       drawNamed(); drawPanel();
       say(`${st.n.toLowerCase()} · collected. ${S.stars.size}/12 stars.` + (S.stars.size === 12 ? ' every named star in this sky.' : ''), 4000);
     }
+    function setLock(on) { const r = q('#reticle'); if (r) r.classList.toggle('locked', on); }
     function cancelHold() {
       if (!hold) return;
-      clearTimeout(hold.t); hold.g.classList.remove('holding'); hold = null;
+      clearTimeout(hold.t); hold.g.classList.remove('holding'); hold = null; setLock(false);
     }
     function startHold(g) {
       if (hold && hold.g === g) return;
       cancelHold();
-      g.classList.add('holding');
+      g.classList.add('holding'); setLock(true);
       hold = { g, t: setTimeout(() => { const gg = hold.g; cancelHold(); if (canCollect(gg)) collect(gg); }, HOLD) };
     }
-    function touch(g) {
-      const st = NAMED[+g.dataset.i];
-      if (!g.classList.contains('out') || S.stars.has(st.n)) return;
+    // called whenever the view, focus or filter changes
+    function checkAim() {
+      const i = NAMED.findIndex(st => !S.stars.has(st.n) && Math.abs(S.focus - st.layer) <= 1 && aimed(st));
+      if (i < 0) { cancelHold(); return; }
+      const st = NAMED[i], g = q(`#skyNamed .nstar[data-i="${i}"]`);
       if (!g.classList.contains('ready')) {
-        if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
+        cancelHold();
+        if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('something faint in the circle. too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
         return;
       }
       if (S.filter !== st.f) {
+        cancelHold();
         const key = st.n + ':' + S.filter;
         if (!wrongFilter.has(key)) { wrongFilter.add(key); say(`its ring glows ${FILTERS[st.f].name === 'CLEAR' ? 'pale gold' : FILTERS[st.f].name.toLowerCase()}. this one only shows its name through the ${FILTERS[st.f].name} filter.`); }
         return;
       }
       startHold(g);
     }
-    qa('#skyNamed .nstar').forEach(g => {
-      g.addEventListener('pointerenter', () => touch(g));
-      g.addEventListener('pointerleave', () => { if (hold && hold.g === g) cancelHold(); });
-    });
-    // after focus or filter changes: a hold in progress stops if the star is no longer collectable,
-    // and a star that just became collectable under a resting cursor starts its hold (never an instant grab)
-    function checkUnderPointer() {
-      if (hold && !canCollect(hold.g)) cancelHold();
-      if (!pointer) return;
-      const hitEl = document.elementFromPoint(pointer.x, pointer.y);
-      const g = hitEl && hitEl.closest && hitEl.closest('#skyNamed .nstar');
-      if (g) touch(g);
+    // releasing a drag with a visible star nearly inside the circle eases it the rest of the way
+    function snap() {
+      const st = NAMED.find(st => !S.stars.has(st.n) && Math.abs(S.focus - st.layer) <= 1 && (() => { const [x, y] = ringAt(st); return Math.hypot(x - px, y - py) <= SNAP; })());
+      if (!st) return false;
+      [px, py] = ringAt(st);
+      place(true); drawPanel();
+      after(checkAim, 460);
+      return true;
     }
 
     function drawFeatures() {
@@ -364,6 +368,7 @@
         <text id="pDEC" x="40" y="172" class="small"></text>
         <text x="40" y="194" class="small">FIELD 1.2°</text>
         <text x="40" y="236" class="tiny">DRAG / ARROWS TO SLEW</text>
+        <text x="40" y="254" class="tiny">CIRCLE A PULSING STAR</text>
 
         <g id="stepBack" class="scope-btn" role="button">
           <rect class="hit" x="30" y="470" width="170" height="40"/>
@@ -451,7 +456,7 @@
       identify('radio');
       S.filter = i; setFilterColor();
       drawPanel(); drawFeatures(); dome.renderWheel(); dome.renderEye();
-      checkUnderPointer();
+      checkAim();
       say('click. the ' + FILTERS[i].name.toLowerCase() + ' filter swings into the light path.');
       after(look, 400);
       if (i !== 0) recover('radio', null, null);
@@ -462,7 +467,7 @@
       identify('slider');
       S.focus = v;
       drawStars(); drawNamed(); drawFeatures(); drawPanel(); dome.renderKnob(); dome.renderEye();
-      checkUnderPointer();
+      checkAim();
       const st = NAMED[v];
       if (!S.stars.has(st.n) && Math.hypot(st.x - px, st.y - py) < R) say('a named star comes into focus in the field.');
       if (v === 7) { recover('slider', null, null); after(look, 200); }
@@ -476,14 +481,13 @@
       e.preventDefault();
     });
     el.addEventListener('pointermove', e => {
-      pointer = { x: e.clientX, y: e.clientY };
       if (knobDrag) { knobFrom(e); return; }
       if (!drag) return;
       const p = toSvg(e);
       px = clamp(drag.px - (p.x - drag.x), 1150); py = clamp(drag.py - (p.y - drag.y), 780);
-      place(false); drawPanel();
+      place(false); drawPanel(); checkAim();
     });
-    el.addEventListener('pointerup', () => { knobDrag = false; if (drag) { drag = null; look(); } });
+    el.addEventListener('pointerup', () => { knobDrag = false; if (drag) { drag = null; if (!snap()) checkAim(); look(); } });
     svgEl.addEventListener('wheel', e => { e.preventDefault(); setFocus(S.focus + (e.deltaY > 0 ? -1 : 1)); }, { passive: false });
 
     function close() {
@@ -493,15 +497,15 @@
       sayNow('you step back from the eyepiece.');
     }
     S.keyTrap = e => {
-      const step = 120;
+      const step = e.shiftKey ? 160 : 40;
       if (e.key === 'Escape') { close(); return true; }
       const m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-      if (m) { e.preventDefault(); px = clamp(px + m[0], 1150); py = clamp(py + m[1], 780); place(true); drawPanel(); after(look, 450); return true; }
+      if (m) { e.preventDefault(); px = clamp(px + m[0], 1150); py = clamp(py + m[1], 780); place(true); drawPanel(); if (!snap()) checkAim(); after(look, 450); return true; }
       return false;
     };
 
     buildPanel();
-    drawStars(); drawNamed(); drawFeatures(); drawPanel(); place(false);
+    drawStars(); drawNamed(); drawFeatures(); drawPanel(); place(false); checkAim();
   }
 
   // =====================================================================
