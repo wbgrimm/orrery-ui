@@ -118,7 +118,7 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 ### 6. Text input → Typewriter (naming your constellation)
 *Library*
-- **Interaction:** the typewriter has **no paper (disabled)** until the ceiling chart holds a finished six-pin constellation. Then paper rises in: type a name (10 letters max) and press Return. The constellation and its name are **framed as a poster on the library wall** (saved across reloads), and the chart clears for another; a new poster replaces the old one. Your constellation also appears in the telescope's sky.
+- **Interaction:** the typewriter has **no paper (disabled)** until the ceiling chart holds a finished six-pin constellation. Then paper rises in: type a name (10 letters max) and press Return. The constellation and its name are **framed as a poster on the library wall** (saved across reloads), and the chart clears for another; a new poster replaces the old one. Your constellation also appears in the telescope's sky, at a **random spot chosen when you name it** (saved with the poster; never in the opening view or on top of Mars, the nebula or the hydrogen cloud). The telescope tells you when you've found it.
 - **States:** disabled = no paper · placeholder · focus = typing, a blinking star for a caret · error = the ribbon jams past 10 letters.
 
 ### 7. Select → Card catalog drawer

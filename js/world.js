@@ -337,7 +337,8 @@
           // the constellation from the library poster, hung in the sky
           if (S.poster) {
             const P = S.poster.pts, cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
-            const sp = P.map(([x, y]) => [ft.x + (x - cx) * 0.8, ft.y + (y - cy) * 0.8]);
+            const at = S.poster.sky || ft;
+            const sp = P.map(([x, y]) => [at.x + (x - cx) * 0.8, at.y + (y - cy) * 0.8]);
             out += `<path d="${sp.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')} Z" opacity=".45" stroke-width="1"/>`;
             out += sp.map(([x, y]) => `<text x="${x.toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="middle" style="font-size:15px">✦</text>`).join('');
             out += lbl(Math.max(...sp.map(p => p[1])) + 26, S.poster.name);
@@ -456,6 +457,10 @@
     }
     const clamp = (v, m) => Math.max(-m, Math.min(m, v));
     function look() {
+      if (S.poster && S.poster.sky && !seen.has('mine:' + S.poster.name) && Math.hypot(S.poster.sky.x - px, S.poster.sky.y - py) < 110) {
+        seen.add('mine:' + S.poster.name);
+        say(`there: ${S.poster.name.toLowerCase()}, the constellation you drew, hanging in the real sky.`, 5000);
+      }
       const ft = FEATURES.find(f => !f.always && Math.hypot(f.x - px, f.y - py) < 70);
       if (!ft) return;
       const on = S.filter === ft.filter && (ft.id !== 'mars' || Math.abs(S.focus - 7) <= 1);
@@ -543,6 +548,16 @@
     ['GIENAH', 548, 160], ['ALBIREO', 330, 204], ['TARAZED', 520, 210], ['ALTAIR', 604, 196]
   ];
   const MAX_PINS = 6;
+  function pickSkySpot() {
+    const avoid = [[0, 0, 340], [640, -260, 230], [-780, -360, 260], [-120, 560, 200]];   // start view, nebula, cloud, mars
+    for (let tries = 0; tries < 200; tries++) {
+      const x = Math.round((Math.random() - .5) * 2000), y = Math.round((Math.random() - .5) * 1300);
+      if (avoid.every(([ax, ay, r]) => Math.hypot(x - ax, y - ay) > r)) return { x, y };
+    }
+    return { x: 900, y: 500 };
+  }
+  // posters saved before this existed get a spot once
+  if (S.poster && !S.poster.sky) { S.poster.sky = pickSkySpot(); store.set('poster', S.poster); }
   const CATALOGS = ['MESSIER', 'CALDWELL', 'HERSCHEL', 'NGC'];
   const CONST = [
     { name: 'THE LANTERN', pts: [[330, 90], [360, 66], [390, 90], [385, 150], [335, 150], [360, 182]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [3, 5], [4, 5]] },
@@ -986,7 +1001,7 @@
           const v = tw.value.trim();
           if (!S.paper) return;
           if (!v) { say('the page is blank.'); return; }
-          S.poster = { name: v, pts: S.path.map(i => [CHART[i][1], CHART[i][2]]) };
+          S.poster = { name: v, pts: S.path.map(i => [CHART[i][1], CHART[i][2]]), sky: pickSkySpot() };
           store.set('poster', S.poster);
           paper.classList.add('filed');
           tw.blur();
@@ -994,7 +1009,7 @@
             paper.classList.remove('filed'); tw.value = ''; renderType();
             S.path = []; S.paper = false;
             renderChart(); renderTyper(); renderPoster();
-            say(`${v.toLowerCase()} hangs on the wall now. the chart is clear for another. you might find it in the telescope, too.`, 5000);
+            say(`${v.toLowerCase()} hangs on the wall now. the chart is clear for another. somewhere in the telescope's sky, it's up there too.`, 5000);
             recover('input', null, null);
           }, 900);
         });
