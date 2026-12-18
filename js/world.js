@@ -158,7 +158,7 @@
           <rect x="640" y="430" width="30" height="90" fill="#000"/>
           <g id="arm" class="arm"><path d="M655 440 V350"/><circle cx="655" cy="340" r="10" class="solid"/></g>
           <circle cx="655" cy="440" r="4" class="solid"/>
-          <g id="padlock" style="display:${on ? 'inline' : 'none'}"><path d="M647 476 V466 A8 8 0 0 1 663 466 V476"/><rect x="643" y="476" width="24" height="20" fill="#000"/>${T(651, 491, '×', 'class="tiny"')}</g>
+          <g id="padlock" style="display:${on ? 'inline' : 'none'}"><path d="M651 478 V473 A4 4 0 0 1 659 473 V478" stroke-width="1.5"/><rect x="648" y="478" width="14" height="11" fill="#000" stroke-width="1.5"/><circle cx="655" cy="483.5" r="1.3" class="solid" stroke="none"/></g>
         </g>
         ${T(600, 545, on ? 'LOCKED · RUNNING' : 'PULL TO START', 'id="leverLbl" class="small"')}
         ${starsIn(60, 150, 200, 300, 6, 2, 'faint')}
@@ -229,7 +229,7 @@
         <g id="sw" class="hot obj ${S.power ? '' : 'disabled'}" data-label="dome shutter switch${S.power ? '' : ' · no power'}">
           ${hit(228, 346, 64, 120)}
           <rect x="245" y="360" width="30" height="62" fill="#000"/>
-          <rect id="swKnob" x="250" y="${S.shutter ? 365 : 397}" width="20" height="20" class="solid"/>
+          <rect id="swKnob" x="250" y="397" width="20" height="20" class="solid" style="transform: translateY(${S.shutter ? -32 : 0}px)"/>
           ${T(232, 444, 'SHUTTER', 'class="small"')}
           ${T(282, 372, 'O', 'class="tiny"')}${T(282, 418, 'C', 'class="tiny"')}
         </g>
@@ -279,23 +279,41 @@
           $('#eyeTint').setAttribute('fill', FILTERS[S.filter].fill);
         }
 
-        function renderWheel() {
-          const cx = 360, cy = 450;
-          let s = `${hit(cx - 52, cy - 52, 104, 104)}<circle cx="${cx}" cy="${cy}" r="48" fill="#000"/><circle cx="${cx}" cy="${cy}" r="3" class="solid"/>`;
+        const WCX = 360, WCY = 450;
+        let wheelAngle = -S.filter * 90;
+        function buildWheel() {
+          let s = `${hit(WCX - 52, WCY - 52, 104, 104)}<g class="wheel-rot" style="transform-origin:${WCX}px ${WCY}px; transform: rotate(${wheelAngle}deg)">
+            <circle cx="${WCX}" cy="${WCY}" r="48" fill="#000"/><circle cx="${WCX}" cy="${WCY}" r="3" class="solid"/>`;
           FILTERS.forEach((f, i) => {
-            const a = ((i - S.filter) * 90 - 90) * Math.PI / 180;
-            const x = cx + 30 * Math.cos(a), y = cy + 30 * Math.sin(a);
-            const sel = i === S.filter;
+            const a = (i * 90 - 90) * Math.PI / 180;
+            const x = (WCX + 30 * Math.cos(a)).toFixed(1), y = (WCY + 30 * Math.sin(a)).toFixed(1);
             s += `<g class="hot lens" data-i="${i}" data-label="filter wheel · ${f.name.toLowerCase()} lens${S.power ? '' : ' · locked, no power'}">
-              <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="#000" stroke-width="${sel ? 3 : 1.5}"/>
-              <text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" class="small">${f.k}</text></g>`;
+              <circle cx="${x}" cy="${y}" r="14" fill="#000"/>
+              <g class="wheel-lbl" style="transform-origin:${x}px ${y}px; transform: rotate(${-wheelAngle}deg)"><text x="${x}" y="${(+y + 4).toFixed(1)}" text-anchor="middle" class="small">${f.k}</text></g></g>`;
           });
-          $('#wheel').innerHTML = s;
+          $('#wheel').innerHTML = s + '</g>';
+        }
+        function renderWheel() {
+          // turn the shortest way to put the chosen lens at the top
+          let target = -S.filter * 90;
+          while (target - wheelAngle > 180) target -= 360;
+          while (target - wheelAngle < -180) target += 360;
+          wheelAngle = target;
+          $('#wheel .wheel-rot').style.transform = `rotate(${wheelAngle}deg)`;
+          $$('#wheel .wheel-lbl').forEach(l => { l.style.transform = `rotate(${-wheelAngle}deg)`; });
+          $$('#wheel .lens circle').forEach((c, i) => c.setAttribute('stroke-width', i === S.filter ? 3 : 1.5));
           $('#filterLbl').textContent = 'FILTER  ' + FILTERS[S.filter].name;
         }
+        buildWheel();
 
+        // keep a running angle so the pointer never spins the long way round
+        let knobAngle = S.focus * 30;
         function renderKnob() {
-          $('#pointer').setAttribute('transform', `rotate(${S.focus * 30} 625 455)`);
+          let target = S.focus * 30;
+          while (target - knobAngle > 180) target -= 360;
+          while (target - knobAngle < -180) target += 360;
+          knobAngle = target;
+          $('#pointer').style.transform = `rotate(${knobAngle}deg)`;
           $('#focusLbl').textContent = 'FOCUS  ' + String(S.focus + 1).padStart(2, '0') + '/12';
         }
 
@@ -305,7 +323,7 @@
         $('#sw').addEventListener('click', () => {
           if (!S.power) { say('the motor clicks, but nothing moves. no power.'); return; }
           S.shutter = !S.shutter;
-          $('#swKnob').setAttribute('y', S.shutter ? 365 : 397);
+          $('#swKnob').style.transform = `translateY(${S.shutter ? -32 : 0}px)`;
           $$('.shutter').forEach(el => el.classList.toggle('open', S.shutter));
           say(S.shutter ? 'the shutter grinds open. a strip of sky.' : 'the shutter rumbles shut.');
           if (S.shutter) after(() => recover('toggle', 260, 346), 1000);

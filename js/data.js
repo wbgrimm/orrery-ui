@@ -5,7 +5,7 @@ ORRERY.components = [
   {
     id: 'button', n: '01', name: 'Button', object: 'Generator start lever', job: 'Do one thing, right now.',
     room: 'shed', where: 'the generator shed', rest: 'idle', act: 'pressed',
-    states: [['idle', 'default'], ['hover', 'hover · trembles'], ['pressed', 'active · 340ms'], ['locked', 'disabled · padlocked']],
+    states: [['idle', 'default'], ['hover', 'hover · leans in'], ['pressed', 'active · 340ms'], ['locked', 'disabled · padlocked']],
     specs: [['throw', '150°'], ['press', '340ms, then springs back'], ['action', 'starts the generator'], ['disabled', 'padlock while running']],
     note: "Press duration matched to the generator's catch: 340ms."
   },

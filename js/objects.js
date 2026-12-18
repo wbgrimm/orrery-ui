@@ -18,15 +18,15 @@ window.ORRERY = window.ORRERY || {};
   const D = {
     // 01 BUTTON — the generator start lever
     button(state = 'idle') {
-      const rot = state === 'pressed' ? 120 : -30;
+      const rot = state === 'pressed' ? 120 : state === 'hover' ? -18 : -30;
       const locked = state === 'locked';
       return svg(`
         <rect x="85" y="96" width="30" height="46" class="bgf"/>
-        <g class="arm-d ${state === 'hover' ? 'tremble' : ''}" style="transform:rotate(${rot}deg)">
+        <g class="arm-d" data-m style="transform:rotate(${rot}deg)">
           <path d="M100 100 V34"/><circle cx="100" cy="26" r="8" class="inkf"/>
         </g>
         <circle cx="100" cy="100" r="3.5" class="inkf"/>
-        ${locked ? `<path d="M92 124 V115 A8 8 0 0 1 108 115 V124"/><rect x="88" y="124" width="24" height="18" class="inkf"/>` : ''}
+        ${locked ? `<path d="M96 122 V117 A4 4 0 0 1 104 117 V122"/><rect x="93" y="122" width="14" height="11" class="inkf"/><circle cx="100" cy="127.5" r="1.3" class="bgf" stroke="none"/>` : ''}
         ${T(100, 158, locked ? 'LOCKED · RUNNING' : 'PULL TO START', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
     },
 
@@ -37,7 +37,7 @@ window.ORRERY = window.ORRERY || {};
         <rect x="80" y="22" width="40" height="100" class="bgf"/>
         ${dead ? `<rect x="80" y="22" width="40" height="100" fill="${DITHER}" stroke="none"/>` : ''}
         <rect x="80" y="22" width="40" height="100"/>
-        <rect x="87" y="${on ? 30 : 90}" width="26" height="26" class="inkf"/>
+        <rect x="87" y="90" width="26" height="26" class="inkf knob" data-m style="transform:translateY(${on ? -60 : 0}px)"/>
         ${T(130, 40, 'O', 'class="lbl"')}${T(130, 116, 'C', 'class="lbl"')}
         ${T(100, 150, dead ? 'SHUTTER · NO POWER' : on ? 'SHUTTER · OPEN' : 'SHUTTER · CLOSED', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
     },

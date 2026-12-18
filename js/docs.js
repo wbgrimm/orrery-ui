@@ -68,7 +68,20 @@
 
   list.querySelectorAll('.example').forEach(box => {
     const c = ORRERY.byId[box.dataset.id];
-    const show = k => { box.innerHTML = draw[c.id](k); };
+    // mechanical parts (marked data-m) move smoothly to the new state; everything else crossfades
+    const show = k => {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = draw[c.id](k);
+      const oldM = [...box.querySelectorAll('[data-m]')], newM = [...tmp.querySelectorAll('[data-m]')];
+      if (oldM.length && oldM.length === newM.length) {
+        oldM.forEach((o, i) => o.setAttribute('style', newM[i].getAttribute('style') || ''));
+        const oc = box.querySelector('.cap'), nc = tmp.querySelector('.cap');
+        if (oc && nc) oc.textContent = nc.textContent;
+        return;
+      }
+      box.innerHTML = tmp.innerHTML;
+      box.firstElementChild.classList.add('fade-in');
+    };
     // hover shows the object's hover state where it has one
     const hoverKey = c.states.find(([k]) => k === 'hover') ? 'hover' : (c.id === 'tooltip' ? 'shown' : null);
     if (hoverKey) {
@@ -85,15 +98,17 @@
   });
 
   // ---- the orrery: a tilted, layered system anchored right of the wordmark ----
-  // back layer: far half of every ring, the sun, far planets (sits behind the title)
-  // front layer: near half of every ring, near planets (difference-blended over the title)
+  // static ASCII (rings + sun) lives on the character grid; planets glide on their own layers.
+  // back layers sit behind the title; front layers are difference-blended over it.
   (function orrery() {
     const back = document.getElementById('orrery-back'), front = document.getElementById('orrery-front');
+    const pBack = document.getElementById('planets-back'), pFront = document.getElementById('planets-front');
     const wordmark = document.querySelector('.wordmark');
-    if (!back || !front || !wordmark) return;
+    if (!back || !front || !wordmark || !pBack || !pFront) return;
     const LH = 15, TILT = 0.34, RAMP = '.:-=+*#%@';
     const LIGHT = (() => { const l = [-0.5, -0.6, 0.62], m = Math.hypot(...l); return l.map(v => v / m); })();
-    let cw, W, H, sx, sy, rings, sunR, t = 0;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cw, W, H, sx, sy, rings = [], sunR;
 
     function charWidth() {
       const s = document.createElement('span');
@@ -104,74 +119,97 @@
       s.remove();
       return w || 8.4;
     }
-    function layout() {
-      cw = charWidth();
-      const box = back.getBoundingClientRect(), wm = wordmark.getBoundingClientRect();
-      W = Math.ceil(box.width / cw); H = Math.ceil(box.height / LH);
-      // the sun sits under the end of the wordmark; the outer ring reaches past its first letter
-      sx = wm.left - box.left + wm.width * 0.86;
-      sy = wm.top - box.top + wm.height * 0.48;
-      const outer = sx - (wm.left - box.left) + cw * 6;
-      sunR = Math.max(40, outer * 0.21);
-      const fr = [0.36, 0.52, 0.68, 0.84, 1.0];
-      rings = fr.map((f, i) => ({
-        rx: outer * f, ry: outer * f * TILT,
-        ph: i * 2.1, sp: 0.16 / Math.pow(i + 1, 0.9),
-        body: i === 2 ? 'sphere' : (i % 2 ? '●' : 'o')
-      }));
-    }
-    const grid = () => Array.from({ length: H }, () => Array(W).fill(' '));
+    const grid = (w, h) => Array.from({ length: h }, () => Array(w).fill(' '));
     function put(g, x, y, ch, soft) {
       const c = Math.floor(x / cw), r = Math.floor(y / LH);
-      if (r < 0 || r >= H || c < 0 || c >= W) return;
+      if (r < 0 || r >= g.length || c < 0 || c >= g[0].length) return;
       if (soft && g[r][c] !== ' ') return;
       g[r][c] = ch;
     }
-    function sphere(g, x0, y0, R, clear) {
+    // shade a sphere of radius R centered at (x0, y0) into grid g
+    function sphere(g, x0, y0, R) {
       const c0 = Math.floor((x0 - R) / cw), c1 = Math.ceil((x0 + R) / cw);
       const r0 = Math.floor((y0 - R) / LH), r1 = Math.ceil((y0 + R) / LH);
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-        if (r < 0 || r >= H || c < 0 || c >= W) continue;
+        if (r < 0 || r >= g.length || c < 0 || c >= g[0].length) continue;
         const dx = ((c + 0.5) * cw - x0) / R, dy = ((r + 0.5) * LH - y0) / R, d2 = dx * dx + dy * dy;
         if (d2 > 1) continue;
         const dz = Math.sqrt(1 - d2);
         const lit = Math.max(0, dx * LIGHT[0] + dy * LIGHT[1] + dz * LIGHT[2]);
         g[r][c] = RAMP[Math.min(RAMP.length - 1, Math.round((1 - lit) * (RAMP.length - 1)))];
-        if (clear) clear[r][c] = ' ';
       }
     }
-    function draw() {
-      const B = grid(), F = grid();
-      // rings: far half to the back layer, near half to the front
+
+    function layout() {
+      cw = charWidth();
+      const box = back.getBoundingClientRect(), wm = wordmark.getBoundingClientRect();
+      W = Math.ceil(box.width / cw); H = Math.ceil(box.height / LH);
+      sx = wm.left - box.left + wm.width * 0.86;
+      sy = wm.top - box.top + wm.height * 0.48;
+      const outer = sx - (wm.left - box.left) + cw * 6;
+      sunR = Math.max(40, outer * 0.21);
+      const fr = [0.36, 0.52, 0.68, 0.84, 1.0];
+      const prev = rings;
+      rings = fr.map((f, i) => ({
+        rx: outer * f, ry: outer * f * TILT,
+        ph: i * 2.1, sp: 0.4 / Math.pow(i + 1, 0.9),          // radians per second
+        kind: i === 2 ? 'sphere' : 'dot',
+        el: prev[i] ? prev[i].el : null
+      }));
+
+      // static layers: far half of rings + sun behind, near half in front
+      const B = grid(W, H), F = grid(W, H);
       rings.forEach(rg => {
         const n = Math.max(24, Math.round(2 * Math.PI * rg.rx / (cw * 3.6)));
         for (let k = 0; k < n; k++) {
-          const a = k / n * Math.PI * 2, near = Math.sin(a) > 0;
-          put(near ? F : B, sx + rg.rx * Math.cos(a), sy + rg.ry * Math.sin(a), '·', true);
+          const a = k / n * Math.PI * 2;
+          put(Math.sin(a) > 0 ? F : B, sx + rg.rx * Math.cos(a), sy + rg.ry * Math.sin(a), '·', true);
         }
       });
-      // the sun hides the far rings behind it
       sphere(B, sx, sy, sunR);
-      // planets
-      rings.forEach(rg => {
-        const a = rg.ph + t * rg.sp, near = Math.sin(a) > 0;
-        const x = sx + rg.rx * Math.cos(a), y = sy + rg.ry * Math.sin(a);
-        if (rg.body === 'sphere') {
-          const R = Math.max(14, sunR * 0.22) * (near ? 1.15 : 0.85);   // nearer reads bigger
-          if (near) sphere(F, x, y, R); else sphere(B, x, y, R);
-        } else {
-          put(near ? F : B, x, y, near ? '●' : 'o');
-        }
-      });
       back.textContent = B.map(r => r.join('')).join('\n');
       front.textContent = F.map(r => r.join('')).join('\n');
-      t++;
+
+      // planet elements
+      rings.forEach(rg => {
+        if (!rg.el) { rg.el = document.createElement('span'); rg.el.className = 'pl'; }
+        if (rg.kind === 'sphere') {
+          const R = Math.max(14, sunR * 0.22);
+          const cols = Math.ceil(2 * R / cw) + 2, rows = Math.ceil(2 * R / LH) + 2;
+          const g = grid(cols, rows);
+          sphere(g, cols * cw / 2, rows * LH / 2, R);
+          rg.el.textContent = g.map(r => r.join('')).join('\n');
+          rg.w = cols * cw; rg.h = rows * LH;
+        } else {
+          rg.w = cw; rg.h = LH;
+        }
+      });
     }
-    layout(); draw();
+
+    function frame(ts) {
+      const t = ts / 1000;
+      rings.forEach(rg => {
+        const a = rg.ph + t * rg.sp, s = Math.sin(a), near = s > 0;
+        const x = sx + rg.rx * Math.cos(a), y = sy + rg.ry * s;
+        const host = near ? pFront : pBack;
+        if (rg.el.parentNode !== host) host.appendChild(rg.el);
+        if (rg.kind === 'sphere') {
+          const k = 0.8 + 0.35 * (s + 1) / 2;                 // nearer reads bigger, continuously
+          rg.el.style.transform = `translate(${(x - rg.w / 2).toFixed(2)}px, ${(y - rg.h / 2).toFixed(2)}px) scale(${k.toFixed(3)})`;
+        } else {
+          const ch = near ? '●' : 'o';
+          if (rg.el.textContent !== ch) rg.el.textContent = ch;
+          rg.el.style.transform = `translate(${(x - rg.w / 2).toFixed(2)}px, ${(y - rg.h / 2).toFixed(2)}px)`;
+        }
+      });
+      if (!still) requestAnimationFrame(frame);
+    }
+
+    layout();
+    requestAnimationFrame(frame);
     let rt;
-    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layout(); draw(); }, 120); });
-    if (document.fonts) document.fonts.ready.then(() => { layout(); draw(); });
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(draw, 400);
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+    if (document.fonts) document.fonts.ready.then(layout);
   })();
 
   // ---- counter + corner star ----
