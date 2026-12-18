@@ -73,10 +73,37 @@
   // the status block stacks three lines: title (the component), flavor (what happened), rule (how the component works)
   const stTitle = statusEl.querySelector('.st-title'), stFlavor = statusEl.querySelector('.st-flavor'), stRule = statusEl.querySelector('.st-rule');
   function renderStatus() { stFlavor.textContent = msg || (hoverLabel ? '› ' + hoverLabel : ''); }
-  function say(m, ms = 3200) {
-    msg = m; renderStatus();
+  // every message stays up at least MIN_READ before the next one replaces it.
+  // messages that arrive sooner wait in a short queue (oldest dropped if it grows past 3).
+  const MIN_READ = 4000;
+  let shownAt = 0, queue = [], queueTimer = null, soft = false;
+  function showMsg(m, ms, isSoft = false) {
+    msg = m; shownAt = Date.now(); soft = isSoft; renderStatus();
     clearTimeout(msgTimer);
-    if (m) msgTimer = setTimeout(() => { msg = ''; renderStatus(); }, ms);
+    msgTimer = setTimeout(() => { msg = ''; renderStatus(); }, Math.max(ms, MIN_READ));
+  }
+  function pump() {
+    queueTimer = null;
+    if (!queue.length) return;
+    // ambient lines (room arrivals) are soft: a response to what you did replaces them at once
+    const wait = msg && !soft ? MIN_READ - (Date.now() - shownAt) : 0;
+    if (wait > 0) { queueTimer = setTimeout(pump, wait); return; }
+    const [m, ms] = queue.shift();
+    showMsg(m, ms);
+    if (queue.length) queueTimer = setTimeout(pump, MIN_READ);
+  }
+  function say(m, ms = 4000) {
+    if (!m) return;
+    const last = queue.length ? queue[queue.length - 1][0] : msg;
+    if (m === last) return;                       // no repeats back to back
+    queue.push([m, ms]);
+    if (queue.length > 3) queue.splice(0, queue.length - 3);
+    if (!queueTimer) pump();
+  }
+  // a new room starts fresh: its line shows at once and anything stale is dropped
+  function sayNow(m, ms = 4000) {
+    queue = []; clearTimeout(queueTimer); queueTimer = null;
+    showMsg(m, ms, true);
   }
   svg.addEventListener('pointerover', e => {
     const t = e.target.closest('[data-label]');
@@ -413,7 +440,7 @@
           if (S.power) { say('the lever is padlocked while the generator runs.'); return; }
           if (busy) return;
           busy = true;
-          $('#arm').classList.add('down'); say('clunk.');
+          $('#arm').classList.add('down');
           after(() => {
             $('#arm').classList.remove('down');
             S.power = true;
@@ -981,7 +1008,7 @@
     $$('[data-go]').forEach(g => g.addEventListener('click', () => go(g.dataset.go)));
     R.bind();
     hoverLabel = '';
-    say(R.arrive(), 4200);
+    sayNow(R.arrive(), 4200);
   }
 
   let isOpen = false;
