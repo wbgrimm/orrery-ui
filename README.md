@@ -12,3 +12,5 @@ Open `index.html` in Chrome. Interact with any live component to cross over into
 - `DESIGN.md`: the concept
 
 Debug: in the console, `ORRERY.go('roof')` jumps to a room once you're inside. `localStorage.clear()` resets progress.
+
+When you change CSS or JS, bump the `?v=` number on its link in `index.html`. Otherwise browsers may keep using the cached old file.
