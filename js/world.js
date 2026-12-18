@@ -165,20 +165,23 @@
     const r = rng(1337), stars = [];
     for (let i = 0; i < 560; i++) {
       const v = r();
-      stars.push({ x: (r() - .5) * 2600, y: (r() - .5) * 1800, t: v > .94 ? 0 : v > .72 ? 1 : 2 });
+      // t = brightness tier; layer = depth: the focus setting (0–11) where this star is sharpest
+      stars.push({ x: (r() - .5) * 2600, y: (r() - .5) * 1800, t: v > .94 ? 0 : v > .72 ? 1 : 2, layer: Math.floor(r() * 12) });
     }
     return stars;
   })();
   // focus stages, the same ones the dome eyepiece goes through: blur → sharp
   const STAGE_GLYPH = ['·', '∙', '+', '*', '✦'], STAGE_SIZE = [11, 12, 13, 15, 18];
   const TIER_CAP = [4, 3, 2];                      // bright stars get all the way to ✦; faint ones stop sooner
-  const focusStage = () => { const d = Math.abs(S.focus - 7); return d === 0 ? 4 : d === 1 ? 3 : d === 2 ? 2 : d <= 4 ? 1 : 0; };
-  // twelve named stars. `d` is how close to perfect focus you must be before each one emerges.
+  // how sharp a star is depends on its distance from the focus plane: d = |focus − layer|
+  const stageFor = d => d === 0 ? 4 : d === 1 ? 3 : d === 2 ? 2 : d <= 4 ? 1 : 0;
+  const dimFor = d => d >= 5 ? .3 : d >= 3 ? .6 : 1;
+  // twelve named stars, one per depth layer. each surfaces faintly one step away and is collectable only when sharp.
   const NAMED = [
-    { n: 'VEGA', x: -150, y: -90, d: 5 }, { n: 'DENEB', x: 380, y: 170, d: 5 }, { n: 'ALTAIR', x: -520, y: 380, d: 5 },
-    { n: 'ALBIREO', x: 40, y: -420, d: 3 }, { n: 'SADR', x: 560, y: 30, d: 3 }, { n: 'TARAZED', x: -700, y: 160, d: 3 },
-    { n: 'SHELIAK', x: -380, y: -330, d: 1 }, { n: 'SULAFAT', x: -90, y: -560, d: 1 }, { n: 'GIENAH', x: 840, y: 330, d: 1 },
-    { n: 'ε LYRAE', x: -170, y: -260, d: 0 }, { n: 'FAWARIS', x: 960, y: -120, d: 0 }, { n: 'ALSHAIN', x: -960, y: 520, d: 0 }
+    { n: 'ALBIREO', x: 40, y: -420, layer: 0 }, { n: 'ε LYRAE', x: -170, y: -260, layer: 1 }, { n: 'VEGA', x: -150, y: -90, layer: 2 },
+    { n: 'SHELIAK', x: -380, y: -330, layer: 3 }, { n: 'FAWARIS', x: 960, y: -120, layer: 4 }, { n: 'DENEB', x: 380, y: 170, layer: 5 },
+    { n: 'SULAFAT', x: -90, y: -560, layer: 6 }, { n: 'SADR', x: 560, y: 30, layer: 7 }, { n: 'ALSHAIN', x: -960, y: 520, layer: 8 },
+    { n: 'ALTAIR', x: -520, y: 380, layer: 9 }, { n: 'GIENAH', x: 840, y: 330, layer: 10 }, { n: 'TARAZED', x: -700, y: 160, layer: 11 }
   ];
   // things the filters reveal, centered at (x, y) in sky space
   const FEATURES = [
@@ -220,21 +223,25 @@
     const q = sel => el.querySelector(sel), qa = sel => el.querySelectorAll(sel);
     titleEl.textContent = '── TELESCOPE ──';
     nameIt('INSTRUMENT', 'a composite: the filter wheel is a radio group, the focus knob is a slider', 6000);
-    say('drag to look around · scroll to focus · named stars surface as you focus in. hover one to collect it.', 6000);
+    say('drag to look around · scroll to focus through 12 layers of depth · each layer hides one named star. hover it when sharp to collect it.', 6000);
 
     // ----- the field stars: built once, restyled as focus changes so their size eases -----
     q('#skyStars').innerHTML = SKY.map(st =>
-      `${st.t === 0 ? `<circle class="halo" cx="${st.x.toFixed(1)}" cy="${(st.y - 4).toFixed(1)}" r="0" opacity="0"/>` : ''}<text class="fstar" data-t="${st.t}" x="${st.x.toFixed(1)}" y="${st.y.toFixed(1)}" text-anchor="middle"></text>`
+      `${st.t === 0 ? `<circle class="halo" data-l="${st.layer}" cx="${st.x.toFixed(1)}" cy="${(st.y - 4).toFixed(1)}" r="0" opacity="0"/>` : ''}<text class="fstar" data-t="${st.t}" data-l="${st.layer}" x="${st.x.toFixed(1)}" y="${st.y.toFixed(1)}" text-anchor="middle"></text>`
     ).join('');
     function drawStars() {
-      const fs = focusStage(), d = Math.abs(S.focus - 7);
       qa('#skyStars .fstar').forEach(t => {
-        const k = Math.min(fs, TIER_CAP[+t.dataset.t]);
+        const d = Math.abs(S.focus - +t.dataset.l);
+        const k = Math.min(stageFor(d), TIER_CAP[+t.dataset.t]);
         t.textContent = STAGE_GLYPH[k];
         t.style.fontSize = STAGE_SIZE[k] + 'px';
-        t.style.opacity = fs <= 1 ? .65 : 1;
+        t.style.opacity = dimFor(d);
       });
-      qa('#skyStars .halo').forEach(h => { h.setAttribute('r', d >= 2 ? (d * 1.6).toFixed(1) : 0); h.setAttribute('opacity', d >= 2 ? .3 : 0); });
+      // bright stars a few layers off bloom into a soft halo
+      qa('#skyStars .halo').forEach(h => {
+        const d = Math.abs(S.focus - +h.dataset.l), on = d >= 2 && d <= 5;
+        h.setAttribute('r', on ? (d * 1.8).toFixed(1) : 0); h.setAttribute('opacity', on ? .28 : 0);
+      });
     }
 
     // ----- the twelve named stars -----
@@ -246,20 +253,25 @@
         <text class="nname tiny" x="${st.x}" y="${st.y + 20}" text-anchor="middle">${esc(st.n)}</text>
       </g>`).join('');
     function drawNamed() {
-      const d = Math.abs(S.focus - 7), fs = focusStage();
       qa('#skyNamed .nstar').forEach(g => {
-        const st = NAMED[+g.dataset.i];
-        const out = d <= st.d, got = S.stars.has(st.n);
-        g.classList.toggle('out', out);
+        const st = NAMED[+g.dataset.i], d = Math.abs(S.focus - st.layer), got = S.stars.has(st.n);
+        // collected stars stay visible at any focus; others surface one step away and sharpen on their layer
+        g.classList.toggle('out', got || d <= 1);
+        g.classList.toggle('ready', d === 0);
         g.classList.toggle('got', got);
-        const k = Math.max(2, fs);                     // a named star is never smaller than +
+        const k = got ? Math.max(2, stageFor(d)) : stageFor(d);
         const t = g.querySelector('.nglyph');
         t.textContent = STAGE_GLYPH[k]; t.style.fontSize = (STAGE_SIZE[k] + 1) + 'px';
       });
     }
+    const tooSoft = new Set();
     qa('#skyNamed .nstar').forEach(g => g.addEventListener('pointerenter', () => {
       const st = NAMED[+g.dataset.i];
       if (!g.classList.contains('out') || S.stars.has(st.n)) return;
+      if (!g.classList.contains('ready')) {
+        if (!tooSoft.has(st.n)) { tooSoft.add(st.n); say('too soft to name. focus a touch ' + (S.focus < st.layer ? 'further.' : 'closer.')); }
+        return;
+      }
       S.stars.add(st.n); store.set('stars', [...S.stars]);
       drawNamed(); drawPanel();
       say(`${st.n.toLowerCase()} · collected. ${S.stars.size}/12 stars.` + (S.stars.size === 12 ? ' every named star in this sky.' : ''), 4000);
@@ -303,7 +315,6 @@
       const ra = 20 * 60 + 41 + px / 12, dec = 45.2 - py / 40;
       const raS = `${Math.floor(ra / 60)}h ${String(Math.floor(ra % 60)).padStart(2, '0')}m`;
       const decS = `${dec >= 0 ? '+' : '−'}${Math.floor(Math.abs(dec))}° ${String(Math.floor((Math.abs(dec) % 1) * 60)).padStart(2, '0')}'`;
-      const sharp = S.focus === 7;
       q('#panel').innerHTML = `
         <text x="${ox}" y="24" text-anchor="middle" class="stars-count">STARS ${String(S.stars.size).padStart(2, '0')}/12</text>
 
@@ -332,7 +343,8 @@
         <g class="scope-btn" id="focusDown"><rect class="hit" x="780" y="364" width="40" height="30"/><text x="792" y="386">−</text></g>
         <g class="scope-btn" id="focusUp"><rect class="hit" x="890" y="364" width="40" height="30"/><text x="906" y="386">+</text></g>
         <text x="830" y="384" class="small">${String(S.focus + 1).padStart(2, '0')}/12</text>
-        <text x="790" y="414" class="tiny">${sharp ? '✦ SHARP' : 'SCROLL TO FOCUS'}</text>`;
+        <text x="790" y="414" class="tiny">LAYER ${String(S.focus + 1).padStart(2, '0')} · ${S.stars.has(NAMED[S.focus].n) ? '✓ ' + NAMED[S.focus].n : '✦ UNFOUND'}</text>
+        <text x="790" y="432" class="tiny">SCROLL TO FOCUS</text>`;
       q('#stepBack').addEventListener('click', close);
       qa('.flt').forEach(g => g.addEventListener('click', () => setFilter(+g.dataset.i)));
       q('#focusDown').addEventListener('click', () => setFocus(S.focus - 1));
@@ -372,12 +384,11 @@
       v = Math.max(0, Math.min(11, v));
       if (v === S.focus) return;
       identify('slider');
-      const before = NAMED.filter(st => Math.abs(S.focus - 7) <= st.d).length;
       S.focus = v;
       drawStars(); drawNamed(); drawFeatures(); drawPanel(); dome.renderKnob(); dome.renderEye();
-      const now = NAMED.filter(st => Math.abs(S.focus - 7) <= st.d).length;
-      if (now > before) say(`${now - before} named star${now - before > 1 ? 's' : ''} surface${now - before > 1 ? '' : 's'} out of the blur.`);
-      if (v === 7) { say('the stars snap sharp.'); recover('slider', null, null); after(look, 200); }
+      const st = NAMED[v];
+      if (!S.stars.has(st.n) && Math.hypot(st.x - px, st.y - py) < R) say('a named star comes into focus in the field.');
+      if (v === 7) { recover('slider', null, null); after(look, 200); }
     }
 
     let drag = null;
