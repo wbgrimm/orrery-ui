@@ -1,4 +1,4 @@
-# ORRERY/UI
+# ASTRAL/UI
 
 A plain ASCII design system with a hidden point-and-click world behind it.
 

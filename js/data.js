@@ -1,4 +1,4 @@
-// ORRERY/UI — component data shared by the docs and the world.
+// ASTRAL/UI — component data shared by the docs and the world.
 window.ORRERY = window.ORRERY || {};
 
 ORRERY.components = [

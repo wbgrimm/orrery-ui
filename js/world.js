@@ -1,4 +1,4 @@
-// ORRERY/UI — the Observatory (night) layer.
+// ASTRAL/UI — the Observatory (night) layer.
 (function () {
   const store = ORRERY.store;
   const byId = ORRERY.byId;

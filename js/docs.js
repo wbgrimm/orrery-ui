@@ -1,4 +1,4 @@
-// ORRERY/UI — the docs (daytime) layer.
+// ASTRAL/UI — the docs (daytime) layer.
 (function () {
   const C = ORRERY.components;
   const store = ORRERY.store;

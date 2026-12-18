@@ -1,4 +1,4 @@
-// ORRERY/UI — the objects. These ARE the design system's components.
+// ASTRAL/UI — the objects. These ARE the design system's components.
 // Each draws one object in one state as an SVG string, in ink on paper (docs side).
 // Classes: .bgf = paper fill (occludes what's behind), .inkf = ink fill. Strokes use currentColor.
 window.ORRERY = window.ORRERY || {};

@@ -1,4 +1,4 @@
-# ORRERY/UI — Design Concept
+# ASTRAL/UI — Design Concept
 
 A design-system website that is secretly two worlds.
 
@@ -11,7 +11,7 @@ Clicking a live example in the docs drops you into the room where that component
 
 ## 1. Context: whose design system is this?
 
-`ORRERY/UI v0.3` is the interface kit built by the last keeper of **Meridian Observatory**, a small mountaintop observatory that also runs a weather mast. The keeper worked alone, at night, in the dark, so the kit is minimal, monochrome and readable by red lamplight.
+`ASTRAL/UI v0.3` is the interface kit built by the last keeper of **Meridian Observatory**, a small mountaintop observatory that also runs a weather mast. The keeper worked alone, at night, in the dark, so the kit is minimal, monochrome and readable by red lamplight.
 
 The docs never say this outright. They give hints:
 
