@@ -387,7 +387,17 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 .hud { position: absolute; font: 12px/18px var(--mono); color: var(--chalk); letter-spacing: .05em; }
 #roomTitle { top: 16px; left: 20px; }
 #wcount { top: 16px; right: 20px; opacity: .6; }
-#status { bottom: 16px; left: 20px; max-width: max(180px, calc(50% - 320px)); min-height: 18px; }
+/* the status block: title (heaviest), flavor (white), rule (gray), stacked from the bottom-left */
+#status { bottom: 14px; left: 20px; max-width: min(620px, 62vw); display: flex; flex-direction: column; }
+#status .st-title, #status .st-rule {
+  max-height: 0; opacity: 0; overflow: hidden;
+  transition: max-height .45s cubic-bezier(.33,1,.68,1), opacity .35s ease;
+}
+#status.named .st-title { max-height: 24px; opacity: 1; }
+#status.named .st-rule { max-height: 40px; opacity: 1; }
+#status .st-title { font-weight: 800; font-size: 15px; line-height: 22px; letter-spacing: .14em; }
+#status .st-flavor { color: var(--chalk); font-size: 12px; line-height: 18px; min-height: 18px; }
+#status .st-rule { color: #8c8c8c; font-size: 11px; line-height: 16px; }
 /* names the component you just used, in plain words */
 #compLabel {
   left: 50%; bottom: 16px; transform: translate(-50%, 6px); text-align: center; pointer-events: none;

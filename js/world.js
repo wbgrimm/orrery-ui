@@ -70,7 +70,9 @@
 
   // ---------- status line ----------
   let msg = '', msgTimer = null, hoverLabel = '';
-  function renderStatus() { statusEl.textContent = msg || (hoverLabel ? '› ' + hoverLabel : ''); }
+  // the status block stacks three lines: title (the component), flavor (what happened), rule (how the component works)
+  const stTitle = statusEl.querySelector('.st-title'), stFlavor = statusEl.querySelector('.st-flavor'), stRule = statusEl.querySelector('.st-rule');
+  function renderStatus() { stFlavor.textContent = msg || (hoverLabel ? '› ' + hoverLabel : ''); }
   function say(m, ms = 3200) {
     msg = m; renderStatus();
     clearTimeout(msgTimer);
@@ -97,14 +99,17 @@
   </defs>`;
 
   // ---------- naming the component: plain words for people new to UI ----------
-  const compLabel = document.getElementById('compLabel');
   let labelTimer = null;
+  function nameIt(title, rule, ms = 4500) {
+    stTitle.textContent = title;
+    stRule.textContent = rule;
+    statusEl.classList.add('named');
+    clearTimeout(labelTimer);
+    labelTimer = setTimeout(() => statusEl.classList.remove('named'), ms);
+  }
   function identify(id, note) {
     const c = byId[id];
-    compLabel.innerHTML = `<b>${esc(c.name.toUpperCase())}</b><span>${esc(c.job.replace(/\.$/, '').toLowerCase())}${note ? ' · ' + esc(note) : ''}</span>`;
-    compLabel.classList.add('show');
-    clearTimeout(labelTimer);
-    labelTimer = setTimeout(() => compLabel.classList.remove('show'), 4500);
+    nameIt(c.name.toUpperCase(), c.job.replace(/\.$/, '').toLowerCase() + (note ? ' · ' + note : ''));
   }
 
   // ---------- using an object recovers its note on the spot ----------
@@ -172,9 +177,7 @@
     world.appendChild(el);
     const q = sel => el.querySelector(sel), qa = sel => el.querySelectorAll(sel);
     titleEl.textContent = '── TELESCOPE ──';
-    compLabel.innerHTML = `<b>INSTRUMENT</b><span>a composite: the filter wheel is a radio group, the focus knob is a slider</span>`;
-    compLabel.classList.add('show'); clearTimeout(labelTimer);
-    labelTimer = setTimeout(() => compLabel.classList.remove('show'), 6000);
+    nameIt('INSTRUMENT', 'a composite: the filter wheel is a radio group, the focus knob is a slider', 6000);
     say('drag to look around · scroll to focus · pick a filter on the right', 6000);
 
     // ----- the sky -----
