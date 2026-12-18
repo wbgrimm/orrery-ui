@@ -5,7 +5,7 @@ A design-system website that is secretly two worlds.
 - **The Docs** (daytime): a plain, white-paper, monospace design-system site. Specs, states, tokens. Almost boring, on purpose.
 - **The Observatory** (night): a black-and-white, vector + ASCII point-and-click adventure. Every component in the docs exists here as a physical object.
 
-Clicking a live example in the docs drops you into the room where that component's object lives. Using an object in the world sends you back to the docs page for that component, and the page has changed a little: a new footnote from the world.
+Clicking a live example in the docs drops you into the room where that component's object lives. **The object is the component**: it has the component's job and its states. Using it recovers that component's footnote on the spot. You leave by daylight (button or Esc) whenever you like, and land on the docs page of the last thing you used, where the recovered note types itself in.
 
 ---
 
@@ -33,7 +33,9 @@ The docs never say this outright. They give hints:
 | Navigation | Scroll, sidebar | Point-and-click, room to room |
 | Voice | Spec sheet | Keeper's notes, silence, sounds |
 
-**Crossing over:** going into the world inverts the page: white paper turns to night sky, and the ASCII border of the component box becomes the outline of the room. Coming back does the reverse. The object's line-art collapses back into the plain component (e.g. the generator lever folds into `[ START ]`).
+**Crossing over:** going into the world inverts the page: white paper turns to night sky, opening out from where you clicked. **Coming back:** the daylight exit is always available. It closes the night around you and lands you on the last component you used.
+
+**The signal color:** one color, orange-red `#ff4a1c`, used only in the world. If it's orange, you can use it (objects, doors, ladders). Scenery is white. A disabled object (no power, padlocked) loses its orange and turns white and dashed.
 
 ---
 
@@ -86,8 +88,8 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 ### 1. Button → Generator start lever
 *Generator shed*
-- **Interaction:** pull the lever down. The generator coughs, ASCII exhaust puffs `~ ~ ~`, and bulbs flicker on room by room up the map.
-- **States:** hover, the lever trembles · active, it's held down · disabled, a padlock is looped through it · focus, a chalk circle drawn around it.
+- **Interaction:** pull the lever. It holds down for 340ms (pressed), springs back, and the generator starts. Power resets each visit.
+- **States:** default, orange · hover, the lever trembles · active, held down 340ms · disabled, while the generator runs an interlock padlocks the lever and it turns white and dashed.
 - **Docs footnote:** *"Press duration matched to the generator's catch: 340ms."*
 
 ### 2. Toggle → Dome shutter
@@ -96,10 +98,10 @@ Each entry gives the object, how the interaction plays, how the component's **st
 - **States:** on = sky visible · off = ceiling panels · disabled = no power, the motor hums but won't move.
 - **Docs footnote:** *"Track width taken from the shutter slit, 1:4."*
 
-### 3. Checkbox → Star log ledger
+### 3. Checkbox → Pins in the ceiling chart
 *Library*
-- **Interaction:** a ledger of named stars. Tick one and it lights on the ceiling chart overhead. Tick any number, each on its own.
-- **States:** checked = `[x]` + star lit · unchecked = `[ ]` · **indeterminate** = a nebula: a fuzzy patch, "partially observed."
+- **Interaction:** five pin holes in the ceiling chart. Push a pin in to mark a star observed and it lights with its name. Any number, each on its own; pull a pin to unmark.
+- **States:** unchecked = empty hole · checked = pin pushed in, star lit · **indeterminate** = the nebula only takes a pin half-way, "half seen"
 - **Docs footnote:** *"Indeterminate glyph is a nebula. Some things are only half seen."*
 
 ### 4. Radio group → Telescope filter wheel
@@ -134,14 +136,14 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 ### 9. Modal → Eclipse
 *Roof (seen from the dome too, if the shutter is open)*
-- **Interaction:** the moon slides across the sun's disk and everything outside the corona goes dark. Nothing else can be touched. You get one choice, written in the corona: `[ OBSERVE ]` or `[ LOOK AWAY ]`. Either one ends it. Esc = look away.
+- **Interaction:** click the moon. The earth's shadow slides across it and everything else goes dark; nothing else can be touched. You answer by acting: raise the **smoked glass** in front of it to observe, or **close your eyes** (Esc). Either one ends it.
 - **States:** overlay = totality · focus trap = you can't leave the corona · dismiss = the light returns.
 - **Docs footnote:** *"Overlay opacity 0.86: totality."*
 
 ### 10. Progress bar → Developing a photographic plate
 *Darkroom*
-- **Interaction:** slide a glass plate into the developer tray. An image of the night sky appears row by row in ASCII, top to bottom, and fills in under the safelight.
-- **States:** determinate = rows filled / total · indeterminate = the fixer swirling · complete = plate lifted, dripping, a finished star field.
+- **Interaction:** slide a glass plate into the developer tray. An image of the night sky appears row by row in ASCII, top to bottom. The plate *is* the progress bar; there's no separate bar.
+- **States:** indeterminate = the developer swirling in the tray · determinate = rows filled / total · complete = a finished star field.
 - **Docs footnote:** *"Progress fills in rows, the way the plate developed."*
 
 ---
@@ -150,7 +152,8 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 1. **Docs → World:** clicking any live example inverts the page and drops you into the room that holds that component's object, looking straight at it.
 2. **Exploring:** move room to room by clicking doorways, ladders and stairs. Objects respond to hover the way their components do.
-3. **World → Docs:** fully completing any object's interaction collapses it back into the plain component and returns you to *that component's* docs entry, with its footnote revealed.
+3. **Recovering:** using an object recovers its footnote on the spot. An orange † rises from the object and the counter ticks up. You can recover several per visit.
+4. **World → Docs:** daylight (button or Esc) is always available and returns you to the docs entry of the *last component you used*, with its footnote typing in.
 4. **Memory:** found footnotes persist between visits (local storage). The docs page can show a quiet count, e.g. `notes recovered: 3/10`.
 
 So you might enter through the Select, wander to the darkroom, develop a plate, and come back out on the Progress bar page. That's the "two worlds in one" loop.
@@ -159,7 +162,7 @@ So you might enter through the Select, wander to the darkroom, develop a plate, 
 
 ## 7. Visual language
 
-- **Colors:** two only, `#000` and `#fff`. Gray only ever comes from **dithering** (dot and hatch patterns), never from a gray hex.
+- **Colors:** `#000` and `#fff`, plus one signal color, `#ff4a1c`, reserved for things you can use in the world. Gray only ever comes from **dithering** (dot and hatch patterns), never from a gray hex.
 - **Type:** one monospace family for everything. Sizes snap to a character grid.
 - **Lines:** 1px vector strokes for structure (rooms, objects). ASCII glyphs for texture and life (stars, steam, sparks, grain).
 - **Motion:** stepped, not smooth. Things move in character-cell increments, like a terminal redrawing.

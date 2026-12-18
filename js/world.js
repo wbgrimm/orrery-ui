@@ -12,7 +12,8 @@
 
   // ---------- state ----------
   const S = {
-    power: store.get('power', false),
+    power: false,          // resets each visit so the generator puzzle stays live
+    lastUsed: null,        // where daylight returns you
     found: store.get('found', {}),
     named: store.get('named', ''),
     shutter: false, filter: 0, focus: 2,
@@ -29,7 +30,7 @@
   const T = (x, y, s, a = '') => `<text x="${x}" y="${y}" ${a}>${esc(s)}</text>`;
   const hit = (x, y, w, h) => `<rect class="hit" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
   const nav = (go, label, inner, box) =>
-    `<g class="hot nav" data-go="${go}" data-label="${label}">${hit(...box)}${inner}</g>`;
+    `<g class="hot nav obj" data-go="${go}" data-label="${label}">${hit(...box)}${inner}</g>`;
   const $ = sel => svg.querySelector(sel);
   const $$ = sel => svg.querySelectorAll(sel);
 
@@ -81,7 +82,7 @@
 
   function updateCount() {
     const n = Object.keys(S.found).length;
-    wcount.textContent = `notes ${n}/10`;
+    wcount.textContent = `† ${n}/10` + (S.lastUsed ? `  ·  daylight → ${byId[S.lastUsed].name.toLowerCase()}` : '');
     if (ORRERY.updateCount) ORRERY.updateCount();
   }
 
@@ -93,22 +94,21 @@
     <pattern id="cross" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 L6 0 M0 0 L6 6" stroke="#fff" stroke-width=".7"/></pattern>
   </defs>`;
 
-  // ---------- tokens: the plain component left behind ----------
-  function complete(id, cx, cy) {
+  // ---------- using an object recovers its note on the spot ----------
+  function recover(id, x, y) {
     const c = byId[id];
-    if (!S.found[id]) { S.found[id] = true; store.set('found', S.found); updateCount(); }
-    const old = $(`.token[data-id="${id}"]`);
-    if (old) old.remove();
-    const w = c.token.length * 8.4 + 24, h = 28;
-    const x = cx - w / 2, y = cy - h / 2;
-    svg.insertAdjacentHTML('beforeend', `
-      <g class="token hot" data-id="${id}" data-label="${c.name.toLowerCase()} · click to return to daylight">
-        ${hit(x - 6, y - 6, w + 12, h + 12)}
-        <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>
-        <text x="${cx}" y="${cy + 5}" text-anchor="middle">${esc(c.token)}</text>
-      </g>`);
-    $(`.token[data-id="${id}"]`).addEventListener('click', e => { e.stopPropagation(); exit(id, e.clientX, e.clientY); });
-    after(() => say(`it folds flat into something plain: ${c.token}`), 400);
+    S.lastUsed = id;
+    const fresh = !S.found[id];
+    if (fresh) { S.found[id] = true; store.set('found', S.found); }
+    updateCount();
+    if (x != null) {
+      svg.insertAdjacentHTML('beforeend', `<text class="dagger" x="${x}" y="${y}" text-anchor="middle">†</text>`);
+      const d = svg.lastElementChild;
+      after(() => d.remove(), 2600);
+    }
+    after(() => say(fresh
+      ? `† note recovered: ${c.name.toLowerCase()}. keep exploring, or return to daylight to read it.`
+      : `† ${c.name.toLowerCase()} · note already recovered.`, 5200), 350);
   }
 
   // =====================================================================
@@ -135,7 +135,7 @@
     // ------------------------------------------------ GENERATOR SHED
     shed: {
       title: 'GENERATOR SHED',
-      arrive: () => S.power ? 'the generator hums. warm in here.' : 'cold. the generator is off. nothing up the hill has power.',
+      arrive: () => S.power ? 'the generator hums. the start lever is locked while it runs.' : 'cold. the generator is off. nothing up the hill has power.',
       draw() {
         const on = S.power;
         return `
@@ -153,27 +153,37 @@
         ${T(490, 408, on ? 'RUN  ●' : 'OFF  ○', 'id="gauge" class="small"')}
         <path d="M560 315 V232 H586"/>
         <g id="puffs" class="puffs ${on ? 'on' : ''}">${T(592, 226, '~')}${T(604, 202, '~ ~')}${T(622, 176, '~')}</g>
-        <g id="leverG" class="hot" data-label="generator start lever">
+        <g id="leverG" class="hot obj lever ${on ? 'disabled' : ''}" data-label="generator start lever">
           ${hit(600, 320, 160, 200)}
-          <rect x="640" y="430" width="30" height="90"/>
-          <g id="arm" class="arm ${on ? 'down' : ''}"><path d="M655 440 V350"/><circle cx="655" cy="340" r="10" class="solid"/></g>
+          <rect x="640" y="430" width="30" height="90" fill="#000"/>
+          <g id="arm" class="arm"><path d="M655 440 V350"/><circle cx="655" cy="340" r="10" class="solid"/></g>
           <circle cx="655" cy="440" r="4" class="solid"/>
+          <g id="padlock" style="display:${on ? 'inline' : 'none'}"><path d="M647 476 V466 A8 8 0 0 1 663 466 V476"/><rect x="643" y="476" width="24" height="20" fill="#000"/>${T(651, 491, '×', 'class="tiny"')}</g>
         </g>
-        ${T(608, 545, 'PULL TO START', 'class="small"')}
+        ${T(600, 545, on ? 'LOCKED · RUNNING' : 'PULL TO START', 'id="leverLbl" class="small"')}
         ${starsIn(60, 150, 200, 300, 6, 2, 'faint')}
         ${nav('dome', 'stairs up to the dome', `<path d="M760 520 H800 V480 H840 V440 H880 V400 H920"/>${T(790, 386, 'DOME ↑')}`, [750, 366, 170, 156])}`;
       },
       bind() {
+        // a button: one press, one action. pressed state holds 340ms, then the lever springs back.
+        // once the generator runs, an interlock padlocks the lever: that is its disabled state.
+        let busy = false;
         $('#leverG').addEventListener('click', () => {
-          if (S.power) { say('the generator is already running.'); complete('button', 730, 280); return; }
+          if (S.power) { say('the lever is padlocked while the generator runs.'); return; }
+          if (busy) return;
+          busy = true;
           $('#arm').classList.add('down'); say('clunk.');
           after(() => {
-            S.power = true; store.set('power', true);
+            $('#arm').classList.remove('down');
+            S.power = true;
             $('#fly').classList.add('spin'); $('#puffs').classList.add('on'); $('#rays').classList.add('on');
             $('#bulb').classList.add('lit'); $('#gauge').textContent = 'RUN  ●';
+            $('#leverG').classList.add('disabled');
+            $('#padlock').style.display = 'inline';
+            $('#leverLbl').textContent = 'LOCKED · RUNNING';
             say('the generator catches. lights come on up the hill.');
+            recover('button', 655, 312);
           }, 340);
-          after(() => complete('button', 730, 280), 1700);
         });
       }
     },
@@ -216,23 +226,23 @@
         ${T(760, 70, '', 'id="pwr" class="small"')}
 
         <!-- shutter switch (toggle) -->
-        <g id="sw" class="hot" data-label="dome shutter switch">
+        <g id="sw" class="hot obj ${S.power ? '' : 'disabled'}" data-label="dome shutter switch${S.power ? '' : ' · no power'}">
           ${hit(228, 346, 64, 120)}
-          <rect x="245" y="360" width="30" height="62"/>
+          <rect x="245" y="360" width="30" height="62" fill="#000"/>
           <rect id="swKnob" x="250" y="${S.shutter ? 365 : 397}" width="20" height="20" class="solid"/>
           ${T(232, 444, 'SHUTTER', 'class="small"')}
           ${T(282, 372, 'O', 'class="tiny"')}${T(282, 418, 'C', 'class="tiny"')}
         </g>
 
         <!-- filter wheel (radio) -->
-        <g id="wheel" data-label="filter wheel"></g>
+        <g id="wheel" class="obj ${S.power ? '' : 'disabled'}" data-label="filter wheel"></g>
         ${T(352, 386, 'v', 'class="small"')}
         ${T(315, 515, '', 'id="filterLbl" class="small"')}
 
         <!-- focus knob (slider) -->
-        <g id="knob" class="hot" data-label="focus knob · drag to turn">
+        <g id="knob" class="hot obj" data-label="focus knob · drag or scroll to turn">
           ${hit(575, 405, 100, 100)}
-          <circle cx="625" cy="455" r="30"/>
+          <circle cx="625" cy="455" r="30" fill="#000"/>
           ${Array.from({ length: 12 }, (_, i) => {
             const a = (i * 30 - 90) * Math.PI / 180;
             return `<path d="M${(625 + 36 * Math.cos(a)).toFixed(1)} ${(455 + 36 * Math.sin(a)).toFixed(1)} L${(625 + 42 * Math.cos(a)).toFixed(1)} ${(455 + 42 * Math.sin(a)).toFixed(1)}"/>`;
@@ -271,12 +281,12 @@
 
         function renderWheel() {
           const cx = 360, cy = 450;
-          let s = `${hit(cx - 52, cy - 52, 104, 104)}<circle cx="${cx}" cy="${cy}" r="48" class="${S.power ? '' : 'off'}"/><circle cx="${cx}" cy="${cy}" r="3" class="solid"/>`;
+          let s = `${hit(cx - 52, cy - 52, 104, 104)}<circle cx="${cx}" cy="${cy}" r="48" fill="#000"/><circle cx="${cx}" cy="${cy}" r="3" class="solid"/>`;
           FILTERS.forEach((f, i) => {
             const a = ((i - S.filter) * 90 - 90) * Math.PI / 180;
             const x = cx + 30 * Math.cos(a), y = cy + 30 * Math.sin(a);
             const sel = i === S.filter;
-            s += `<g class="hot lens" data-i="${i}" data-label="filter wheel · ${f.name.toLowerCase()} lens">
+            s += `<g class="hot lens" data-i="${i}" data-label="filter wheel · ${f.name.toLowerCase()} lens${S.power ? '' : ' · locked, no power'}">
               <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="#000" stroke-width="${sel ? 3 : 1.5}"/>
               <text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" class="small">${f.k}</text></g>`;
           });
@@ -298,7 +308,7 @@
           $('#swKnob').setAttribute('y', S.shutter ? 365 : 397);
           $$('.shutter').forEach(el => el.classList.toggle('open', S.shutter));
           say(S.shutter ? 'the shutter grinds open. a strip of sky.' : 'the shutter rumbles shut.');
-          if (S.shutter) after(() => complete('toggle', 262, 320), 1000);
+          if (S.shutter) after(() => recover('toggle', 260, 346), 1000);
         });
 
         // radio — filter wheel
@@ -310,7 +320,7 @@
           if (i === S.filter) { say(FILTERS[i].name.toLowerCase() + ' is already in place.'); return; }
           S.filter = i; renderWheel(); renderEye();
           say('click. the ' + FILTERS[i].name.toLowerCase() + ' lens seats in front of the eyepiece.');
-          if (i !== 0) after(() => complete('radio', 360, 380), 700);
+          if (i !== 0) after(() => recover('radio', 360, 392), 700);
         });
 
         // slider — focus knob
@@ -323,7 +333,7 @@
           if (v === S.focus) return;
           S.focus = v; renderKnob(); renderEye();
           clearTimeout(sharpTimer);
-          if (v === 7) sharpTimer = after(() => { say('the stars snap sharp.'); complete('slider', 625, 380); }, 500);
+          if (v === 7) sharpTimer = after(() => { say('the stars snap sharp.'); recover('slider', 625, 404); }, 500);
         }
         $('#knob').addEventListener('pointerdown', e => { dragging = true; setFromPoint(e); e.preventDefault(); });
         listen(window, 'pointermove', e => { if (dragging) setFromPoint(e); });
@@ -332,7 +342,7 @@
           e.preventDefault();
           S.focus = (S.focus + (e.deltaY > 0 ? 1 : 11)) % 12; renderKnob(); renderEye();
           clearTimeout(sharpTimer);
-          if (S.focus === 7) sharpTimer = after(() => { say('the stars snap sharp.'); complete('slider', 625, 380); }, 500);
+          if (S.focus === 7) sharpTimer = after(() => { say('the stars snap sharp.'); recover('slider', 625, 404); }, 500);
         }, { passive: false });
       }
     },
@@ -340,16 +350,14 @@
     // ------------------------------------------------ LIBRARY
     library: {
       title: 'LIBRARY',
-      arrive: () => 'paper and dust. a ledger, a typewriter, a card catalog.',
+      arrive: () => 'paper and dust. pin holes in the ceiling chart, a typewriter, a card catalog.',
       draw() {
         return `
         <path d="M40 520 H920"/>
         <rect x="60" y="30" width="840" height="112"/>
         ${T(70, 46, 'CEILING CHART', 'class="tiny"')}
         ${starsIn(60, 30, 840, 112, 44, 3, 'faint')}
-        ${LEDGER.map((n, i) => `
-          <text id="cstar${i}" x="${LEDGER_POS[i][0]}" y="${LEDGER_POS[i][1]}" text-anchor="middle">·</text>
-          <text id="cname${i}" x="${LEDGER_POS[i][0]}" y="${LEDGER_POS[i][1] + 16}" text-anchor="middle" class="tiny"></text>`).join('')}
+        ${LEDGER.map((n, i) => `<g class="hot obj pin" data-i="${i}" data-label="pin · ${n.toLowerCase()}${i === 4 ? ' (a nebula)' : ''}"></g>`).join('')}
         <text id="namedStar" x="820" y="82" text-anchor="middle">${S.named ? '✦' : ''}</text>
         <text id="namedName" x="820" y="98" text-anchor="middle" class="tiny">${esc(S.named)}</text>
 
@@ -357,23 +365,20 @@
         <rect x="70" y="290" width="160" height="230"/>
         ${[0, 1, 2, 3].map(r => [0, 1].map(c => (r === 1 && c === 0) ? '' :
           `<rect x="${78 + c * 74}" y="${300 + r * 55}" width="70" height="48"/><rect x="${106 + c * 74}" y="${330 + r * 55}" width="14" height="5"/>`).join('')).join('')}
-        <g id="drawer" class="hot" data-label="card catalog drawer"></g>
+        <g id="drawer" class="hot obj" data-label="card catalog drawer"></g>
         <g id="cards"></g>
 
         <!-- desk -->
         <path d="M290 400 H700 M310 400 V520 M680 400 V520"/>
 
-        <!-- ledger (checkbox) -->
+        <!-- the star log: scenery now; the pins are the checkboxes -->
         <rect x="300" y="290" width="110" height="106" fill="#000"/>
         <rect x="410" y="290" width="110" height="106" fill="#000"/>
         ${T(312, 304, 'STAR LOG', 'class="tiny"')}
-        ${LEDGER.map((n, i) => {
-          const x = i < 3 ? 308 : 418, y = i < 3 ? 326 + i * 24 : 326 + (i - 3) * 24;
-          return `<g class="hot ledger" data-i="${i}" data-label="star log · ${n.toLowerCase()}">${hit(x - 4, y - 14, 104, 20)}<text id="led${i}" x="${x}" y="${y}" class="small">[ ] ${n}</text></g>`;
-        }).join('')}
+        <path d="M312 322 H398 M312 340 H390 M312 358 H396 M312 376 H380 M422 322 H506 M422 340 H498 M422 358 H504" class="faint"/>
 
         <!-- typewriter (text input) -->
-        <g id="typer" class="hot" data-label="typewriter · name a star">
+        <g id="typer" class="hot obj" data-label="typewriter · name a star">
           ${hit(540, 240, 130, 160)}
           <g id="paperG">
             <rect id="paper" x="565" y="252" width="80" height="88" fill="#000"/>
@@ -389,22 +394,28 @@
         ${nav('dome', 'door to the dome', `<rect x="845" y="420" width="55" height="100"/><circle cx="855" cy="472" r="3" class="solid"/>${T(836, 410, 'DOME →', 'class="small"')}`, [830, 396, 80, 124])}`;
       },
       bind() {
-        // checkbox — ledger
-        function renderLedger() {
-          S.ledger.forEach((v, i) => {
-            const neb = i === 4;
-            $('#led' + i).textContent = (v ? (neb ? '[~] ' : '[x] ') : '[ ] ') + LEDGER[i];
-            $('#cstar' + i).textContent = v ? (neb ? '≈' : '✦') : '·';
-            $('#cname' + i).textContent = v ? LEDGER[i] : '';
+        // checkbox — pins in the ceiling chart. each pin is independent.
+        // empty hole = unchecked, pin pushed in = checked, the nebula only takes a pin half-way = indeterminate.
+        let pinned = false;
+        function renderPins() {
+          $$('.pin').forEach(g => {
+            const i = +g.dataset.i, v = S.ledger[i], neb = i === 4;
+            const [x, y] = LEDGER_POS[i];
+            const head = !v ? `<circle cx="${x}" cy="${y}" r="6" fill="#000"/>`
+              : neb ? `<circle cx="${x}" cy="${y}" r="6" fill="#000"/><path d="M${x - 6} ${y} A6 6 0 0 0 ${x + 6} ${y} Z" class="solid"/>`
+              : `<circle cx="${x}" cy="${y}" r="6" class="solid"/><path d="M${x} ${y + 6} V${y + 12}"/>`;
+            g.innerHTML = `${hit(x - 34, y - 20, 68, 42)}${head}
+              <text x="${x + 12}" y="${y - 5}" class="star-lit">${v ? (neb ? '≈' : '✦') : ''}</text>
+              <text x="${x}" y="${y + 24}" text-anchor="middle" class="tiny star-lit">${v ? LEDGER[i] + (neb ? ' · half seen' : '') : ''}</text>`;
           });
         }
-        renderLedger();
-        $$('.ledger').forEach(g => g.addEventListener('click', () => {
+        renderPins();
+        $$('.pin').forEach(g => g.addEventListener('click', () => {
           const i = +g.dataset.i;
-          S.ledger[i] = S.ledger[i] ? 0 : 1; renderLedger();
-          if (i === 4 && S.ledger[i]) say('a nebula. you can only mark it half seen.');
-          else say(S.ledger[i] ? LEDGER[i].toLowerCase() + ' lights on the ceiling.' : LEDGER[i].toLowerCase() + ' goes dim.');
-          if (S.ledger.reduce((a, b) => a + b, 0) >= 3 && !$('.token[data-id="checkbox"]')) after(() => complete('checkbox', 410, 268), 500);
+          S.ledger[i] = S.ledger[i] ? 0 : 1; renderPins();
+          if (i === 4 && S.ledger[i]) say('the pin only goes half-way into the nebula. half seen.');
+          else say(S.ledger[i] ? 'pinned. ' + LEDGER[i].toLowerCase() + ' marked as observed.' : 'you pull the pin out of ' + LEDGER[i].toLowerCase() + '.');
+          if (!pinned && S.ledger.reduce((a, b) => a + b, 0) >= 3) { pinned = true; after(() => recover('checkbox', 450, 170), 500); }
         }));
 
         // select — card catalog drawer
@@ -416,7 +427,7 @@
             <text x="${x + w / 2}" y="${y + 20}" text-anchor="middle" class="tiny">${S.catalog}</text>
             <text x="${x + w / 2}" y="${y + 38}" text-anchor="middle" class="small">${open ? '▴' : '▾'}</text>`;
           $('#cards').innerHTML = !open ? '' : CATALOGS.map((c, i) => `
-            <g class="hot card" data-c="${c}" data-label="index card · ${c.toLowerCase()}">
+            <g class="hot obj card" data-c="${c}" data-label="index card · ${c.toLowerCase()}">
               <rect x="${84 + i * 6}" y="${158 + i * 32}" width="124" height="28" fill="#000" stroke-width="${c === S.catalog ? 2.5 : 1.5}"/>
               <text x="${94 + i * 6}" y="${176 + i * 32}" class="small">${c === S.catalog ? '› ' : '  '}${c}</text></g>`).join('');
         }
@@ -429,7 +440,7 @@
           const card = e.target.closest('.card'); if (!card) return;
           S.catalog = card.dataset.c; open = false; renderDrawer();
           say('you file under ' + S.catalog.toLowerCase() + '. the drawer slides shut.');
-          after(() => complete('select', 150, 268), 600);
+          after(() => recover('select', 150, 268), 600);
         });
 
         // text input — typewriter
@@ -466,7 +477,7 @@
           say('filed. a new star on the ceiling: ' + v.toLowerCase() + '.');
           after(() => {
             paper.classList.remove('filed'); tw.value = ''; renderType();
-            complete('input', 605, 228);
+            recover('input', 605, 228);
           }, 900);
         });
         listen(tw, 'blur', () => { const p = $('#paper'); if (p) p.setAttribute('stroke-width', 1.5); });
@@ -484,7 +495,7 @@
         <path d="M455 40 H505 L494 70 H466 Z" class="solid"/>
         <circle cx="480" cy="92" r="70" fill="url(#dots2)" class="glow" stroke="none"/>
         <path d="M120 380 H840 M140 380 V520 M820 380 V520"/>
-        <g id="plates" class="hot" data-label="glass plates">
+        <g id="plates" class="hot obj" data-label="glass plates · slide one into the developer">
           ${hit(170, 320, 110, 60)}
           ${[0, 1, 2, 3, 4, 5].map(i => `<rect x="${180 + i}" y="${370 - i * 6}" width="90" height="5" fill="#000"/>`).join('')}
           ${T(196, 400, 'PLATES', 'class="tiny"')}
@@ -497,19 +508,16 @@
         <rect x="370" y="130" width="220" height="190" fill="#000"/>
         ${T(372, 124, 'PLATE', 'class="tiny"')}
         <g id="rows"></g>
-        <text id="prog" x="480" y="430" text-anchor="middle" class="small">[····················]   0%</text>
         ${['DEV', 'FIX', 'STOP'].map((b, i) => `<rect x="${672 + i * 46}" y="322" width="28" height="56"/><rect x="${680 + i * 46}" y="308" width="12" height="14"/>${T(672 + i * 46, 396, b, 'class="tiny"')}`).join('')}
         ${nav('dome', 'door to the dome', `<rect x="50" y="420" width="55" height="100"/><circle cx="95" cy="472" r="3" class="solid"/>${T(46, 410, '← DOME', 'class="small"')}`, [40, 396, 80, 124])}`;
       },
       bind() {
         let busy = false;
         const ROWS = 14, COLS = 26;
-        const bar = n => '[' + '#'.repeat(n) + '·'.repeat(20 - n) + ']  ' + String(Math.round(n * 5)).padStart(3, ' ') + '%';
         $('#plates').addEventListener('click', () => {
           if (busy) { say('one plate at a time.'); return; }
           busy = true;
           $('#rows').innerHTML = '';
-          $('#prog').textContent = bar(0);
           const mv = $('#moving');
           mv.setAttribute('opacity', 1);
           requestAnimationFrame(() => { mv.style.transform = 'translate(255px, -4px)'; });
@@ -517,7 +525,7 @@
           // indeterminate: the fixer swirls
           const sw = ['~ ≈ ~ ≈ ~', '≈ ~ ≈ ~ ≈', '· ~ ≈ ~ ·', '~ · ~ · ~'];
           let k = 0;
-          const swirl = setInterval(() => { const el = $('#swirl'); if (!el) return clearInterval(swirl); el.textContent = sw[k++ % sw.length]; $('#prog').textContent = '[' + '·~≈~'.repeat(5).slice(k % 4, k % 4 + 20) + ']    …'; }, 160);
+          const swirl = setInterval(() => { const el = $('#swirl'); if (!el) return clearInterval(swirl); el.textContent = sw[k++ % sw.length]; }, 160);
           cleanups.push(() => clearInterval(swirl));
           const r = rng(Date.now() & 0xffff);
           after(() => {
@@ -529,12 +537,11 @@
               for (let c = 0; c < COLS; c++) { const v = r(); line += v > .96 ? '*' : v > .92 ? '+' : v > .82 ? '.' : v > .78 ? '·' : ' '; }
               $('#rows').insertAdjacentHTML('beforeend', `<text x="382" y="${152 + row * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(line)}</text>`);
               row++;
-              $('#prog').textContent = bar(Math.round(row / ROWS * 20));
               if (row < ROWS) after(develop, 300);
               else {
                 busy = false;
                 say('the plate clears. a night sky, fixed in glass.');
-                after(() => complete('progress', 480, 472), 500);
+                after(() => recover('progress', 480, 340), 500);
               }
             })();
           }, 1300);
@@ -551,16 +558,16 @@
         ${starsIn(0, 0, 960, 450, 150, 11, 'faint')}
         ${CONST.map((c, i) => `
           <path id="cl${i}" class="cline" d="${c.e.map(([a, b]) => `M${c.pts[a][0]} ${c.pts[a][1]} L${c.pts[b][0]} ${c.pts[b][1]}`).join(' ')}"/>
-          ${c.pts.map(([x, y]) => `<text x="${x}" y="${y + 6}" text-anchor="middle" class="bright">*</text>`).join('')}
+          ${c.pts.map(([x, y]) => `<text x="${x}" y="${y + 6}" text-anchor="middle" class="bright obj">*</text>`).join('')}
           <text id="cn${i}" x="${c.pts.reduce((a, p) => a + p[0], 0) / c.pts.length}" y="${Math.max(...c.pts.map(p => p[1])) + 26}" text-anchor="middle" class="small"></text>`).join('')}
 
-        <g id="moon" class="hot" data-label="the moon">
+        <g id="moon" class="hot obj" data-label="the moon">
           ${hit(130, 70, 80, 80)}
           <circle cx="170" cy="110" r="34" fill="#000"/>
           <circle cx="160" cy="100" r="6"/><circle cx="182" cy="120" r="4"/><circle cx="176" cy="96" r="2.5"/>
         </g>
 
-        <g id="mast" class="hot" data-label="weather mast">
+        <g id="mast" class="hot obj" data-label="weather mast">
           ${hit(810, 160, 100, 320)}
           <path d="M860 470 V210 M840 300 H880 M846 300 L860 270 L874 300"/>
           <g class="spin2"><path d="M830 200 H890 M860 170 V230"/><circle cx="830" cy="200" r="5"/><circle cx="890" cy="200" r="5"/><circle cx="860" cy="170" r="5"/><circle cx="860" cy="230" r="5"/></g>
@@ -582,7 +589,7 @@
           let n = 0;
           (function type() { if (active !== i) return; el.textContent = name.slice(0, ++n); if (n < name.length) after(type, 40); })();
           S.seen.add(i);
-          if (S.seen.size >= 3 && !$('.token[data-id="tooltip"]')) after(() => complete('tooltip', 480, 530), 700);
+          if (S.seen.size === 3) after(() => recover('tooltip', 480, 420), 700);
         }
         function hide(i) { $('#cl' + i).classList.remove('on'); $('#cn' + i).textContent = ''; }
         listen(svg, 'pointermove', e => {
@@ -614,8 +621,20 @@
               <circle cx="470" cy="215" r="10"/><circle cx="500" cy="250" r="7"/>
               <circle id="shadow" class="slide" cx="300" cy="230" r="82" fill="#000"/>
               <text x="480" y="360" text-anchor="middle" class="small">TOTALITY. NOTHING ELSE MOVES.</text>
-              <g class="hot choice sel" data-c="observe" data-label="observe">${hit(330, 382, 130, 40)}<rect x="335" y="386" width="120" height="30" fill="#000"/><text x="395" y="406" text-anchor="middle">[ OBSERVE ]</text></g>
-              <g class="hot choice" data-c="away" data-label="look away (esc)">${hit(495, 382, 140, 40)}<rect x="500" y="386" width="132" height="30" fill="#000"/><text x="566" y="406" text-anchor="middle">[ LOOK AWAY ]</text></g>
+              <g class="hot obj choice sel" data-c="observe" data-label="hold up the smoked glass · observe">
+                ${hit(300, 384, 150, 96)}
+                <g id="glass" class="slide">
+                  <rect x="330" y="392" width="90" height="56" fill="url(#hatch)"/>
+                  <rect x="330" y="392" width="90" height="56"/>
+                  <path d="M375 448 V470"/>
+                </g>
+                <text x="375" y="494" text-anchor="middle" class="tiny">SMOKED GLASS</text>
+              </g>
+              <g class="hot obj choice" data-c="away" data-label="close your eyes · look away (esc)">
+                ${hit(520, 384, 150, 96)}
+                <text id="eye" x="595" y="432" text-anchor="middle" style="font-size:32px">(◉)</text>
+                <text x="595" y="494" text-anchor="middle" class="tiny">CLOSE YOUR EYES</text>
+              </g>
             </g>`);
           requestAnimationFrame(() => requestAnimationFrame(() => { const sh = $('#shadow'); if (sh) sh.style.transform = 'translateX(180px)'; }));
           say('the earth’s shadow slides across the moon.');
@@ -623,11 +642,25 @@
           let sel = 0;
           const choices = () => [...$$('.choice')];
           function focusChoice(i) { sel = i; choices().forEach((c, k) => c.classList.toggle('sel', k === i)); }
+          // you answer by acting: raise the glass in front of the moon, or close your eyes
+          let deciding = false;
           function close(kind) {
-            const m = $('#modal'); if (m) m.remove();
-            modalOpen = false; S.keyTrap = null;
-            say(kind === 'observe' ? 'you watched the whole thing. the light comes back.' : 'you looked away. it ended anyway.');
-            after(() => complete('modal', 170, 176), 600);
+            if (deciding) return;
+            deciding = true;
+            if (kind === 'observe') {
+              $('#glass').style.transform = 'translate(105px, -190px)';
+              say('you raise the smoked glass. the corona burns white around the black disc.');
+            } else {
+              $('#eye').textContent = '(—)';
+              $('#ovl').setAttribute('opacity', '1');
+              say('you close your eyes. it passes without you.');
+            }
+            after(() => {
+              const m = $('#modal'); if (m) m.remove();
+              modalOpen = false; S.keyTrap = null;
+              say(kind === 'observe' ? 'you watched the whole thing. the light comes back.' : 'you open your eyes. the moon is ordinary again.');
+              recover('modal', 170, 172);
+            }, 2200);
           }
           choices().forEach((c, k) => {
             c.addEventListener('click', e => { e.stopPropagation(); close(c.dataset.c); });
@@ -664,6 +697,7 @@
     world.style.setProperty('--x', x + 'px');
     world.style.setProperty('--y', y + 'px');
     S.found = store.get('found', {});
+    S.lastUsed = null;
     updateCount();
     go(byId[id].room);
     world.setAttribute('aria-hidden', 'false');
@@ -687,12 +721,12 @@
 
   document.getElementById('daylight').addEventListener('click', e => {
     if (S.keyTrap) { say('nothing else moves during totality. choose.'); return; }
-    exit(null, e.clientX, e.clientY);
+    exit(S.lastUsed, e.clientX, e.clientY);
   });
   window.addEventListener('keydown', e => {
     if (!isOpen) return;
     if (S.keyTrap && S.keyTrap(e)) return;
-    if (e.key === 'Escape') exit(null, innerWidth - 60, innerHeight - 24);
+    if (e.key === 'Escape') exit(S.lastUsed, innerWidth - 60, innerHeight - 24);
   });
 
   ORRERY.enter = enter;

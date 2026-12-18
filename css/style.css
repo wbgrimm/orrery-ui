@@ -10,6 +10,7 @@
   --row: 22px;
   --gut: 44px;
   --side: 220px;
+  --signal: #ff4a1c;   /* the one color: if it's orange, you can use it */
   --dither: radial-gradient(var(--ink) 0.8px, transparent 0.9px);
 }
 
@@ -291,7 +292,22 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 .slide { transition: transform 2s steps(20); }
 .choice.sel > rect:not(.hit) { stroke-width: 3; }
 
-/* tokens: the plain component left behind */
+/* the signal color: usable objects are orange; scenery stays white */
+#world .obj { stroke: var(--signal); }
+#world .obj text, #world text.obj { fill: var(--signal); }
+#world .obj .solid { fill: var(--signal); }
+#world .obj text.star-lit { fill: var(--chalk); }
+/* disabled objects lose the signal: white, dashed */
+#world .obj.disabled { stroke: var(--chalk); stroke-dasharray: 3 4; }
+#world .obj.disabled text { fill: var(--chalk); }
+#world .obj.disabled .solid { fill: var(--sky); }
+#world .dagger { fill: var(--signal); font-size: 22px; animation: rise 2.6s steps(13) forwards; }
+@keyframes rise { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+/* the lever trembles under your hand */
+.lever:not(.disabled):hover .arm:not(.down) { animation: tremble .18s steps(2) infinite; }
+@keyframes tremble { 0% { transform: rotate(-33deg); } 100% { transform: rotate(-27deg); } }
+
+/* (old) tokens: the plain component left behind */
 .token { animation: appear .6s steps(6); }
 .token > rect:not(.hit) { stroke-dasharray: 4 3; animation: march 1s steps(4) infinite; }
 @keyframes march { to { stroke-dashoffset: -14; } }
