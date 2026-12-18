@@ -11,6 +11,6 @@ Open `index.html` in Chrome. Interact with any live component to cross over into
 - `js/world.js`: room engine and the five rooms
 - `DESIGN.md`: the concept
 
-Debug: in the console, `ORRERY.go('roof')` jumps to a room once you're inside. `localStorage.clear()` resets progress.
+Debug: in the console, `ORRERY.go('roof')` jumps to a room once you're inside. Reloading the page resets notes, stars and plates; `localStorage.clear()` also clears the saved constellation poster.
 
 When you change CSS or JS, bump the `?v=` number on its link in `index.html`. Otherwise browsers may keep using the cached old file.

@@ -89,3 +89,5 @@ ORRERY.store = {
   get(k, d) { try { const v = localStorage.getItem('orrery.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('orrery.' + k, JSON.stringify(v)); } catch (e) {} }
 };
+// recovered notes (and the instrument's unlock) last one visit: a reload starts the count at 0/10
+try { ['found', 'scopeUsed'].forEach(k => localStorage.removeItem('orrery.' + k)); } catch (e) {}

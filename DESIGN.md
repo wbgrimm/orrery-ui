@@ -200,7 +200,7 @@ The centerpiece isn't one of the ten components. It's built from two of them: th
 2. **Exploring:** move room to room by clicking doorways, ladders and stairs. Objects respond to hover the way their components do.
 3. **Recovering:** using an object recovers its footnote on the spot. The status line names it and the counter ticks up. You can recover several per visit.
 4. **World → Docs:** daylight (button or Esc) is always available and returns you to the docs entry of the *last component you used*, with its footnote typing in.
-4. **Memory:** found footnotes persist between visits (local storage). The docs page can show a quiet count, e.g. `notes recovered: 3/10`.
+4. **Memory:** recovered notes last one visit: a reload resets the count to 0/10 (as it does caught stars and plates). Only your named constellation poster is kept between visits.
 
 So you might enter through the Select, wander to the darkroom, develop a plate, and come back out on the Progress bar page. That's the "two worlds in one" loop.
 
