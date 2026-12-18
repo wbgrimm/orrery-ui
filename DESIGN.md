@@ -123,15 +123,25 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 ### 7. Select → Card catalog drawer
 *Library*
-- **Interaction:** a closed drawer shows only its label (the current value). Pull it open and the cards fan up (the options). Pick one and the drawer slides shut showing your choice.
-- **States:** closed = label · open = cards fanned · hover = card lifts · keyboard = flick through with arrows.
-- **Docs footnote:** *"Max list height: one drawer."*
+- **Interaction:** a closed drawer shows only its label (the current value). Pull it open and four cards fan out; pick one and the drawer slides shut with your choice. **The selection decides what the ceiling chart shows**: each card is a region of sky with its own twelve stars, in their rough real shapes. A select changing another component's options:
 
-### 8. Tooltip → Constellation labels
+  | Card | Chart |
+  |---|---|
+  | SUMMER | Vega, Deneb, Altair, Albireo… (Lyra, Cygnus, Aquila) |
+  | ORION | Betelgeuse, Rigel, the belt, Sirius, Procyon, Aldebaran |
+  | DIPPER | the Big Dipper's seven, Polaris, Thuban, Kochab, Cor Caroli |
+  | CASSIOPEIA | the W, with Cepheus, Perseus and Andromeda neighbors |
+
+  Switching regions fades the chart over and clears pins in progress (and any fed paper).
+- **States:** closed = label · open = cards fanned · hover = card lifts.
+
+### 8. Tooltip → Stars over the roof
 *Roof*
-- **Interaction:** sweep the cursor across the open sky. When you get close to a group of stars, faint lines join them and a name types itself in beside them. Move away and it fades.
-- **States:** hidden · revealing (lines draw in) · shown · delay = how long you have to linger.
-- **Docs footnote:** *"Hover delay 400ms: about how long it takes your eyes to adjust."*
+- **Interaction:** the roof's sky shows the twelve named telescope stars, mapped from where they sit in the telescope's sky. **Stars you've collected burn in the color of the filter that caught them**; the rest are faint dots. Linger near one (400ms) and a card opens beside it, then closes when you move away:
+  - *Caught:* name · constellation · distance in light-years · one real fact · "caught through" its filter.
+  - *Uncaught:* "unnamed. too faint to name from up here. the telescope could resolve it."
+  This gives the telescope hunt a second layer: what you catch, you can then learn about.
+- **States:** resting · shown (a card) · dismiss on leave.
 
 ### 9. Modal → Eclipse
 *Roof (seen from the dome too, if the shutter is open)*

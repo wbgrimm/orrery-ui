@@ -115,28 +115,27 @@ window.ORRERY = window.ORRERY || {};
     // 07 SELECT — the card catalog drawer
     select(state = 'closed') {
       const open = state === 'open';
-      const C = ['MESSIER', 'CALDWELL', 'HERSCHEL'];
+      const C = ['SUMMER', 'ORION', 'DIPPER'];
       const cards = open ? C.map((c, i) => `<rect x="${58 + i * 6}" y="${8 + i * 18}" width="84" height="16" class="bgf" stroke-width="${i === 0 ? 2.5 : 1.5}"/>${T(64 + i * 6, 20 + i * 18, (i === 0 ? '› ' : '  ') + c, 'class="lbl" xml:space="preserve"')}`).join('') : '';
       return svg(`
         <rect x="52" y="64" width="96" height="76" class="bgf"/><rect x="52" y="64" width="96" height="76"/>
         <rect x="60" y="112" width="38" height="22"/><rect x="102" y="112" width="38" height="22"/>
         <rect x="${open ? 54 : 60}" y="${open ? 66 : 72}" width="${open ? 92 : 80}" height="${open ? 40 : 34}" class="bgf" stroke-width="${open ? 2.5 : 1.5}"/>
-        ${T(100, open ? 84 : 88, 'MESSIER', 'class="lbl" text-anchor="middle"')}
+        ${T(100, open ? 84 : 88, 'SUMMER', 'class="lbl" text-anchor="middle"')}
         ${T(100, open ? 100 : 101, open ? '▴' : '▾', 'class="lbl" text-anchor="middle"')}
         ${cards}
         ${T(100, 156, open ? 'DRAWER · OPEN' : 'DRAWER · CLOSED', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
     },
 
-    // 08 TOOLTIP — a constellation that names itself when you linger
+    // 08 TOOLTIP — a star over the roof; linger and a card opens with what's known about it
     tooltip(state = 'resting') {
-      const P = [[48, 40], [84, 28], [120, 44], [112, 86], [62, 86], [40, 66]];
       const on = state === 'shown';
       return svg(`
-        ${on ? `<path d="M48 40 L84 28 L120 44 L112 86 L62 86 L48 40 M62 86 L40 66"/>` : ''}
-        ${P.map(([x, y]) => T(x, y + 5, '*', 'text-anchor="middle" style="font-size:16px"')).join('')}
-        ${on ? T(84, 112, 'THE KETTLE', 'class="lbl" text-anchor="middle"') : ''}
-        ${T(160, 70, '·', 'class="lbl"')}${T(170, 30, '+', 'class="lbl"')}${T(150, 112, '·', 'class="lbl"')}
-        ${T(100, 150, on ? 'NAMED AFTER 400MS' : 'LINGER NEARBY', 'class=\"lbl cap\" text-anchor=\"middle\"')}`);
+        ${T(44, 40, '·', 'class="lbl"')}${T(150, 30, '+', 'class="lbl"')}${T(170, 110, '·', 'class="lbl"')}${T(30, 112, '·', 'class="lbl"')}
+        ${T(60, 84, '✦', 'text-anchor="middle" style="font-size:18px"')}
+        ${on ? `<path d="M68 78 L80 70"/><rect x="80" y="44" width="104" height="50" class="bgf"/><rect x="80" y="44" width="104" height="50"/>
+          ${T(88, 60, 'VEGA', 'style="font-size:11px;font-weight:800"')}${T(88, 74, 'LYRA · ABOUT 25 LY', 'class="lbl"')}${T(88, 86, 'once the pole star…', 'class="lbl"')}` : ''}
+        ${T(100, 150, on ? 'A CARD AFTER 400MS' : 'LINGER NEAR A STAR', 'class="lbl cap" text-anchor="middle"')}`);
     },
 
     // 09 MODAL — the eclipse

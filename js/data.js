@@ -47,15 +47,15 @@ ORRERY.components = [
   {
     id: 'select', n: '07', name: 'Select', object: 'Card catalog drawer', job: "Pick one from a set that's hidden until opened.",
     room: 'library', where: 'the library', rest: 'closed', act: 'open',
-    states: [['closed', 'closed · shows value'], ['open', 'open · cards fan up']],
-    specs: [['options', 'up to 4 cards'], ['value', 'label on the drawer'], ['close', 'pick a card']],
+    states: [['closed', 'closed · shows value'], ['open', 'open · cards fan out']],
+    specs: [['options', '4 cards: summer, orion, dipper, cassiopeia'], ['value', 'label on the drawer'], ['close', 'pick a card'], ['changes', 'what the ceiling chart shows']],
     note: 'Max list height: one drawer.'
   },
   {
-    id: 'tooltip', n: '08', name: 'Tooltip', object: 'Constellation', job: 'Show a little information when you get close.',
+    id: 'tooltip', n: '08', name: 'Tooltip', object: 'Stars over the roof', job: 'Show a little information when you get close.',
     room: 'roof', where: 'the roof', rest: 'resting', act: 'shown',
-    states: [['resting', 'resting'], ['shown', 'shown · lines + name']],
-    specs: [['delay', '400ms'], ['radius', '50px'], ['dismiss', 'move away']],
+    states: [['resting', 'resting'], ['shown', 'shown · a card']],
+    specs: [['delay', '400ms'], ['radius', '26px'], ['content', 'name, distance, one fact'], ['dismiss', 'move away']],
     note: 'Hover delay 400ms: about how long it takes your eyes to adjust to the dark.'
   },
   {

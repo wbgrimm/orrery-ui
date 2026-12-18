@@ -21,8 +21,7 @@
     path: [],              // ceiling-chart pins, in the order placed: they trace the constellation
     paper: false,          // the typewriter only has paper once the constellation is complete
     poster: store.get('poster', null),   // { name, pts } — the constellation hung on the library wall
-    catalog: 'MESSIER',
-    seen: new Set(),
+    catalog: 'SUMMER',     // which region of sky the ceiling chart shows (the card catalog's selection)
     keyTrap: null,
     room: null
   };
@@ -183,6 +182,23 @@
     { n: 'SULAFAT', x: -90, y: -560, layer: 6, f: 3, span: 1 }, { n: 'SADR', x: 560, y: 30, layer: 7, f: 2, span: 3 }, { n: 'ALSHAIN', x: -960, y: 520, layer: 8, f: 2, span: 2 },
     { n: 'ALTAIR', x: -520, y: 380, layer: 9, f: 0, span: 3 }, { n: 'GIENAH', x: 840, y: 330, layer: 10, f: 1, span: 2 }, { n: 'TARAZED', x: -700, y: 160, layer: 11, f: 3, span: 1 }
   ];
+  // what the roof tells you about a star you've caught (real, approximate)
+  const STAR_FACTS = {
+    'ALBIREO': ['CYGNUS', '430', 'a gold star and a blue one, so close they look like one'],
+    'ε LYRAE': ['LYRA', '160', 'the double double: two pairs of stars, four in all'],
+    'VEGA': ['LYRA', '25', 'once the pole star, and will be again in about 12,000 years'],
+    'SHELIAK': ['LYRA', '960', 'two stars eclipsing each other, dimming every 13 days'],
+    'FAWARIS': ['CYGNUS', '165', "a bright star in the swan's wing, with a faint companion"],
+    'DENEB': ['CYGNUS', '2,600', 'one of the most luminous stars known, seen across a vast gap'],
+    'SULAFAT': ['LYRA', '620', "'the tortoise' in arabic: the first lyre was a tortoise shell"],
+    'SADR': ['CYGNUS', '1,800', 'the heart of the northern cross, wrapped in glowing gas'],
+    'ALSHAIN': ['AQUILA', '45', "one of altair's two flanking stars, the eagle's shoulder"],
+    'ALTAIR': ['AQUILA', '17', 'spins once every nine hours, so fast it bulges at the middle'],
+    'GIENAH': ['CYGNUS', '72', "an orange giant out on the swan's wing"],
+    'TARAZED': ['AQUILA', '460', 'an orange giant beside altair: far more luminous, far farther off']
+  };
+  // where a telescope-sky position lands in the roof's sky
+  const roofAt = st => [480 + st.x * 0.3, 235 + st.y * 0.3];
   NAMED.forEach(st => {
     st.lo = Math.max(0, st.span === 3 ? st.layer - 1 : st.layer);
     st.hi = Math.min(11, st.span === 1 ? st.layer : st.layer + 1);
@@ -544,11 +560,26 @@
   const setFilterColor = () => world.style.setProperty('--filter', FILTERS[S.filter].color);
   // the ceiling chart: each star is a checkbox; pinned stars are joined in the order you pin them
   // laid out in two dimensions, roughly as the stars sit in the summer sky, so pins can make shapes
-  const CHART = [
-    ['VEGA', 140, 80], ['ε LYRAE', 196, 54], ['SHELIAK', 128, 146], ['SULAFAT', 206, 170],
-    ['FAWARIS', 330, 104], ['SUALOCIN', 404, 56], ['DENEB', 496, 68], ['SADR', 440, 130],
-    ['GIENAH', 548, 160], ['ALBIREO', 330, 204], ['TARAZED', 520, 210], ['ALTAIR', 604, 196]
-  ];
+  // the card catalog picks which region of sky the chart shows: twelve stars each, in their rough real shapes
+  const CHARTS = {
+    SUMMER: [
+      ['VEGA', 140, 80], ['ε LYRAE', 196, 54], ['SHELIAK', 128, 146], ['SULAFAT', 206, 170],
+      ['FAWARIS', 330, 104], ['SUALOCIN', 404, 56], ['DENEB', 496, 68], ['SADR', 440, 130],
+      ['GIENAH', 548, 160], ['ALBIREO', 330, 204], ['TARAZED', 520, 210], ['ALTAIR', 604, 196]],
+    ORION: [
+      ['PROCYON', 104, 104], ['BETELGEUSE', 212, 72], ['MEISSA', 312, 54], ['BELLATRIX', 424, 86],
+      ['ALDEBARAN', 572, 66], ['ALNITAK', 262, 146], ['ALNILAM', 318, 134], ['MINTAKA', 374, 122],
+      ['HATYSA', 322, 182], ['SIRIUS', 120, 204], ['SAIPH', 232, 212], ['RIGEL', 444, 206]],
+    DIPPER: [
+      ['ALKAID', 132, 140], ['MIZAR', 214, 104], ['ALCOR', 236, 62], ['ALIOTH', 300, 92],
+      ['MEGREZ', 392, 98], ['DUBHE', 500, 72], ['MERAK', 500, 146], ['PHECDA', 398, 160],
+      ['POLARIS', 600, 62], ['THUBAN', 570, 200], ['KOCHAB', 470, 212], ['COR CAROLI', 180, 204]],
+    CASSIOPEIA: [
+      ['MIRACH', 112, 74], ['ALMACH', 140, 136], ['SEGIN', 252, 92], ['RUCHBAH', 322, 132],
+      ['NAVI', 382, 82], ['SCHEDAR', 444, 124], ['CAPH', 504, 70], ['ERRAI', 602, 108],
+      ['ALDERAMIN', 560, 190], ['ALFIRK', 470, 210], ['MIRFAK', 190, 196], ['ALGOL', 300, 208]]
+  };
+  let CHART = CHARTS.SUMMER;
   const MAX_PINS = 6;
   function pickSkySpot() {
     const avoid = [[0, 0, 340], [640, -260, 230], [-780, -360, 260], [-120, 560, 200]];   // start view, nebula, cloud, mars
@@ -560,13 +591,7 @@
   }
   // posters saved before this existed get a spot once
   if (S.poster && !S.poster.sky) { S.poster.sky = pickSkySpot(); store.set('poster', S.poster); }
-  const CATALOGS = ['MESSIER', 'CALDWELL', 'HERSCHEL', 'NGC'];
-  const CONST = [
-    { name: 'THE LANTERN', pts: [[330, 90], [360, 66], [390, 90], [385, 150], [335, 150], [360, 182]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [3, 5], [4, 5]] },
-    { name: 'THE KETTLE', pts: [[560, 110], [610, 98], [650, 130], [630, 182], [570, 182], [530, 150]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [4, 5]] },
-    { name: 'THE LONG HARE', pts: [[250, 300], [300, 266], [360, 286], [420, 258], [470, 300], [432, 336]], e: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]] },
-    { name: 'THE SPLIT OAR', pts: [[620, 290], [670, 324], [722, 364], [700, 252], [752, 222]], e: [[0, 1], [1, 2], [1, 3], [3, 4]] }
-  ];
+  const CATALOGS = ['SUMMER', 'ORION', 'DIPPER', 'CASSIOPEIA'];
 
   const ROOMS = {
     // ------------------------------------------------ GENERATOR SHED
@@ -841,10 +866,12 @@
         return `
         <path d="M40 520 H920"/>
         <rect x="60" y="24" width="600" height="212"/>
-        ${T(70, 40, 'CEILING CHART', 'class="tiny"')}
+        ${T(70, 40, 'CEILING CHART · ' + S.catalog, 'id="chartName" class="tiny"')}
         ${starsIn(60, 24, 600, 212, 70, 3, 'faint')}
-        <path id="chartLines" stroke-width="1.2"/>
-        ${CHART.map(([n], i) => `<g class="hot obj pin" data-i="${i}" data-label="pin · ${n.toLowerCase()}"></g>`).join('')}
+        <g id="chartBody">
+          <path id="chartLines" stroke-width="1.2"/>
+          ${CHART.map((_, i) => `<g class="hot obj pin" data-i="${i}"></g>`).join('')}
+        </g>
         ${T(650, 40, '', 'id="pinCount" class="tiny" text-anchor="end"')}
 
         <!-- the poster: your constellation, kept -->
@@ -887,8 +914,11 @@
         // pins are joined by lines in the order you place them, drawing a constellation (six pins at most).
         // the nebula only takes a pin half-way (indeterminate) until it has been seen through the telescope.
         function renderChart() {
+          CHART = CHARTS[S.catalog];
+          $('#chartName').textContent = 'CEILING CHART · ' + S.catalog;
           $$('.pin').forEach(g => {
             const i = +g.dataset.i, [name, x, y] = CHART[i];
+            g.dataset.label = 'pin · ' + name.toLowerCase();
             const order = S.path.indexOf(i), on = order >= 0;
             const head = on ? `<circle cx="${x}" cy="${y}" r="6" class="solid"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="#000"/>`;
             g.innerHTML = `${hit(x - 26, y - 20, 52, 40)}${head}
@@ -973,8 +1003,23 @@
         });
         $('#cards').addEventListener('click', e => {
           const card = e.target.closest('.card'); if (!card) return;
+          const changed = card.dataset.c !== S.catalog;
           S.catalog = card.dataset.c; open = false; renderDrawer();
-          say('you file under ' + S.catalog.toLowerCase() + '. the drawer slides shut.');
+          if (changed) {
+            // the chart rolls over to a new region: pins in progress (and any fed paper) are cleared
+            const body = $('#chartBody');
+            body.classList.add('swapping');
+            after(() => {
+              const hadPaper = S.paper;
+              S.path = []; S.paper = false;
+              if (hadPaper) { tw.blur(); tw.value = ''; renderType(); }
+              renderChart(); renderTyper();
+              body.classList.remove('swapping');
+            }, 350);
+            say(`you file under ${S.catalog.toLowerCase()}. the ceiling chart rolls over to a new stretch of sky.`);
+          } else {
+            say('you file under ' + S.catalog.toLowerCase() + '. the drawer slides shut.');
+          }
           after(() => recover('select', 150, 268), 600);
         });
 
@@ -1092,14 +1137,19 @@
     // ------------------------------------------------ ROOF
     roof: {
       title: 'ROOF · WEATHER MAST',
-      arrive: () => 'wind. the whole sky. move slowly and let your eyes adjust.',
+      arrive: () => S.stars.size
+        ? `wind. ${S.stars.size === 1 ? 'one star you caught burns' : S.stars.size + ' stars you caught burn'} overhead. linger on one.`
+        : 'wind. the whole sky, but none of it named yet. what you catch in the telescope shows up here.',
       draw() {
         return `
         ${starsIn(0, 0, 960, 450, 150, 11, 'faint')}
-        ${CONST.map((c, i) => `
-          <path id="cl${i}" class="cline" d="${c.e.map(([a, b]) => `M${c.pts[a][0]} ${c.pts[a][1]} L${c.pts[b][0]} ${c.pts[b][1]}`).join(' ')}"/>
-          ${c.pts.map(([x, y]) => `<text x="${x}" y="${y + 6}" text-anchor="middle" class="bright obj">*</text>`).join('')}
-          <text id="cn${i}" x="${c.pts.reduce((a, p) => a + p[0], 0) / c.pts.length}" y="${Math.max(...c.pts.map(p => p[1])) + 26}" text-anchor="middle" class="small"></text>`).join('')}
+        ${NAMED.map((st, i) => {
+          const [x, y] = roofAt(st), got = S.stars.has(st.n);
+          return got
+            ? `<text class="rstar got" data-i="${i}" x="${x.toFixed(1)}" y="${(y + 6).toFixed(1)}" text-anchor="middle" style="font-size:18px;fill:${FILTERS[st.f].color}">✦</text>`
+            : `<text class="rstar" data-i="${i}" x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" opacity=".5">·</text>`;
+        }).join('')}
+        <g id="rtip"></g>
 
         <g id="moon" class="hot obj" data-label="the moon">
           ${hit(130, 70, 80, 80)}
@@ -1121,26 +1171,40 @@
         ${nav('dome', 'ladder down to the dome', `<path d="M80 480 V600 M110 480 V600 M80 505 H110 M80 530 H110 M80 555 H110 M80 580 H110"/>${T(122, 540, 'DOME ↓', 'class="small"')}`, [70, 476, 110, 124])}`;
       },
       bind() {
-        // tooltip — constellations reveal on proximity
-        let active = null, linger = null;
+        // tooltip — linger on a star in the roof's sky and a card opens with what's known about it.
+        // caught stars tell you everything; uncaught ones are too faint to name from up here.
+        let active = null, linger = null, told = false;
+        function wrap(text, n) {
+          const words = text.split(' '), lines = [''];
+          words.forEach(w => { if ((lines[lines.length - 1] + ' ' + w).trim().length > n) lines.push(w); else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + w).trim(); });
+          return lines;
+        }
         function show(i) {
           identify('tooltip');
-          const ln = $('#cl' + i); ln.classList.remove('on'); void ln.getBBox(); ln.classList.add('on');
-          const name = CONST[i].name, el = $('#cn' + i);
-          let n = 0;
-          (function type() { if (active !== i) return; el.textContent = name.slice(0, ++n); if (n < name.length) after(type, 40); })();
-          S.seen.add(i);
-          if (S.seen.size === 3) after(() => recover('tooltip', 480, 420), 700);
+          const st = NAMED[i], got = S.stars.has(st.n), [x, y] = roofAt(st);
+          const f = STAR_FACTS[st.n];
+          const lines = got
+            ? [{ t: st.n, c: 'tt-title' }, { t: `${f[0]} · ABOUT ${f[1]} LIGHT-YEARS`, c: 'tiny' },
+               ...wrap(f[2], 38).map(t => ({ t, c: 'small' })), { t: 'CAUGHT THROUGH ' + FILTERS[st.f].name, c: 'tiny', color: FILTERS[st.f].color }]
+            : [{ t: 'UNNAMED', c: 'tt-title' }, { t: 'too faint to name from up here.', c: 'small' }, { t: 'the telescope could resolve it.', c: 'small' }];
+          const W = 300, H = 18 + lines.length * 17;
+          const bx = x + 20 + W > 940 ? x - 20 - W : x + 20, by = Math.min(Math.max(y - H / 2, 10), 440 - H);
+          $('#rtip').innerHTML = `<g class="tipcard">
+            <rect x="${bx}" y="${by}" width="${W}" height="${H}" fill="#000"/>
+            <path d="M${bx > x ? bx : bx + W} ${(by + H / 2).toFixed(1)} L${(bx > x ? x + 8 : x - 8).toFixed(1)} ${y.toFixed(1)}" stroke-width="1"/>
+            ${lines.map((l, k) => `<text x="${bx + 12}" y="${by + 22 + k * 17}" class="${l.c}" ${l.color ? `style="fill:${l.color}"` : ''}>${esc(l.t)}</text>`).join('')}
+          </g>`;
+          if (!told) { told = true; after(() => recover('tooltip', null, null), 600); }
         }
-        function hide(i) { $('#cl' + i).classList.remove('on'); $('#cn' + i).textContent = ''; }
+        function hide() { $('#rtip').innerHTML = ''; }
         listen(svg, 'pointermove', e => {
           if (modalOpen) return;
           const p = svgPoint(e);
-          let best = null, bd = 50;
-          CONST.forEach((c, i) => c.pts.forEach(([x, y]) => { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } }));
+          let best = null, bd = 26;
+          NAMED.forEach((st, i) => { const [x, y] = roofAt(st), d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } });
           if (best === active) return;
           clearTimeout(linger);
-          if (active !== null) hide(active);
+          if (active !== null) hide();
           active = best;
           if (best !== null) linger = after(() => show(best), 400);
         });
@@ -1153,7 +1217,7 @@
           if (!modalOpen) identify('modal');
           if (modalOpen) return;
           modalOpen = true;
-          if (active !== null) { hide(active); active = null; }
+          if (active !== null) { hide(); active = null; }
           svg.insertAdjacentHTML('beforeend', `
             <g id="modal">
               <rect id="ovl" x="0" y="0" width="960" height="600" fill="#000" opacity=".86" stroke="none"/>

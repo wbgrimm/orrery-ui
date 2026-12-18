@@ -314,6 +314,9 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 .caret { animation: breathe 1.2s ease-in-out infinite; }
 @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+/* the ceiling chart fades between regions of sky */
+#chartBody { transition: opacity .35s ease; }
+#chartBody.swapping { opacity: 0; }
 /* the typewriter's paper only rises in once the constellation is complete */
 .paper-slot { transform: translateY(70px); opacity: 0; transition: transform .8s cubic-bezier(.33,1,.68,1), opacity .5s ease; }
 .paper-slot.fed { transform: none; opacity: 1; }
@@ -394,6 +397,10 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 #scope #reticle.locked { stroke-width: 2.6; }
 /* named stars are aimed at, not pointed at */
 #scope .nstar.out { pointer-events: none; cursor: inherit; }
+/* roof tooltips: a card about the star */
+#world .tipcard { animation: fadein .25s ease both; }
+#world .tt-title { font-size: 14px; font-weight: 800; letter-spacing: .12em; }
+#world .rstar.got { cursor: help; }
 /* hold to collect: a line traces the ring in its filter's color while the star sits in the aiming circle */
 #scope .ndwell { fill: none; stroke-width: 2; stroke-dasharray: 82; stroke-dashoffset: 82; opacity: 0;
   transform-box: fill-box; transform-origin: center; transform: rotate(-90deg); }
