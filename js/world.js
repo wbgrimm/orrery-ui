@@ -146,11 +146,6 @@
     const fresh = !S.found[id];
     if (fresh) { S.found[id] = true; store.set('found', S.found); }
     updateCount();
-    if (x != null) {
-      svg.insertAdjacentHTML('beforeend', `<text class="dagger" x="${x}" y="${y}" text-anchor="middle">†</text>`);
-      const d = svg.lastElementChild;
-      after(() => d.remove(), 2600);
-    }
     after(() => say(fresh
       ? `† note recovered: ${c.name.toLowerCase()}. keep exploring, or return to daylight to read it.`
       : `† ${c.name.toLowerCase()} · note already recovered.`, 5200), 350);
@@ -224,7 +219,7 @@
     const q = sel => el.querySelector(sel), qa = sel => el.querySelectorAll(sel);
     titleEl.textContent = '── TELESCOPE ──';
     nameIt('INSTRUMENT', 'a composite: the filter wheel is a radio group, the focus knob is a slider', 6000);
-    say('drag to look around · scroll to focus through 12 layers of depth · each layer hides one named star. the color of its ring tells you which filter collects it.', 6000);
+    say('drag to look around · turn the knob or scroll to focus through 12 layers of depth · each layer hides one named star. the color of its ring tells you which filter collects it.', 6000);
 
     // ----- the field stars: built once, restyled as focus changes so their size eases -----
     q('#skyStars').innerHTML = SKY.map(st =>
@@ -329,16 +324,20 @@
     }
 
     // ----- the panel outside the ring (cuts, no fade) -----
-    function drawPanel() {
-      const F = FILTERS[S.filter];
-      const ra = 20 * 60 + 41 + px / 12, dec = 45.2 - py / 40;
-      const raS = `${Math.floor(ra / 60)}h ${String(Math.floor(ra % 60)).padStart(2, '0')}m`;
-      const decS = `${dec >= 0 ? '+' : '−'}${Math.floor(Math.abs(dec))}° ${String(Math.floor((Math.abs(dec) % 1) * 60)).padStart(2, '0')}'`;
+    // the controls are the same objects as in the dome: the filter wheel (radio group) and the focus knob (slider)
+    const WX = 860, WY = 205, KX = 860, KY = 395;
+    let pWheelAngle = -S.filter * 90, pKnobAngle = S.focus * 30, knobDrag = false;
+    const shortest = (from, to) => { while (to - from > 180) to -= 360; while (to - from < -180) to += 360; return to; };
+    function buildPanel() {
+      const ticks = Array.from({ length: 12 }, (_, i) => {
+        const a = (i * 30 - 90) * Math.PI / 180;
+        return `M${(KX + 36 * Math.cos(a)).toFixed(1)} ${(KY + 36 * Math.sin(a)).toFixed(1)} L${(KX + 43 * Math.cos(a)).toFixed(1)} ${(KY + 43 * Math.sin(a)).toFixed(1)}`;
+      }).join(' ');
       q('#panel').innerHTML = `
-        <text x="${ox}" y="24" text-anchor="middle" class="stars-count">STARS ${String(S.stars.size).padStart(2, '0')}/12</text>
+        <text id="pStars" x="${ox}" y="24" text-anchor="middle" class="stars-count"></text>
 
-        <text x="40" y="150" class="small">RA  ${raS}</text>
-        <text x="40" y="172" class="small">DEC ${decS}</text>
+        <text id="pRA" x="40" y="150" class="small"></text>
+        <text id="pDEC" x="40" y="172" class="small"></text>
         <text x="40" y="194" class="small">FIELD 1.2°</text>
         <text x="40" y="236" class="tiny">DRAG / ARROWS TO SLEW</text>
 
@@ -347,27 +346,60 @@
           <text x="40" y="495" class="small">← STEP BACK  (ESC)</text>
         </g>
 
-        <text x="790" y="120" class="tiny">FILTER · RADIO GROUP</text>
-        ${FILTERS.map((fl, i) => `
-          <g class="scope-btn flt" data-i="${i}" role="radio" aria-checked="${i === S.filter}">
-            <rect class="hit" x="780" y="${136 + i * 38}" width="160" height="34"/>
-            <circle cx="802" cy="${153 + i * 38}" r="10" ${i === S.filter ? `fill="${F.color}"` : 'fill="#000"'}/>
-            <text x="822" y="${158 + i * 38}" class="small">${fl.name}</text>
-          </g>`).join('')}
+        <!-- filter wheel: a radio group -->
+        <text x="${WX}" y="${WY - 58}" text-anchor="middle" class="small">v</text>
+        <g id="pWheel" class="scope-obj">
+          <g class="pw-rot" style="transform-origin:${WX}px ${WY}px">
+            <circle cx="${WX}" cy="${WY}" r="48" fill="#000"/>
+            <circle cx="${WX}" cy="${WY}" r="3" class="pfill" stroke="none"/>
+            ${FILTERS.map((fl, i) => {
+              const a = (i * 90 - 90) * Math.PI / 180, x = (WX + 30 * Math.cos(a)).toFixed(1), y = (WY + 30 * Math.sin(a)).toFixed(1);
+              return `<g class="pl" data-i="${i}" role="radio">
+                <circle cx="${x}" cy="${y}" r="14" fill="#000"/>
+                <g class="pl-lbl" style="transform-origin:${x}px ${y}px"><text x="${x}" y="${(+y + 4).toFixed(1)}" text-anchor="middle" class="small">${fl.k}</text></g>
+              </g>`;
+            }).join('')}
+          </g>
+        </g>
+        <text x="${WX}" y="${WY + 74}" text-anchor="middle" class="tiny">FILTER · RADIO GROUP</text>
+        <text id="pFilter" x="${WX}" y="${WY + 92}" text-anchor="middle" class="small"></text>
 
-        <text x="790" y="330" class="tiny">FOCUS · SLIDER</text>
-        <path d="M790 352 H920" stroke-width="1"/>
-        ${Array.from({ length: 12 }, (_, i) => `<path d="M${790 + i * (130 / 11)} 347 V${i === 7 ? 341 : 352}" stroke-width="1"/>`).join('')}
-        <circle cx="${790 + S.focus * (130 / 11)}" cy="352" r="6" fill="${F.color}"/>
-        <g class="scope-btn" id="focusDown"><rect class="hit" x="780" y="364" width="40" height="30"/><text x="792" y="386">−</text></g>
-        <g class="scope-btn" id="focusUp"><rect class="hit" x="890" y="364" width="40" height="30"/><text x="906" y="386">+</text></g>
-        <text x="830" y="384" class="small">${String(S.focus + 1).padStart(2, '0')}/12</text>
-        <text x="790" y="414" class="tiny">LAYER ${String(S.focus + 1).padStart(2, '0')} · ${S.stars.has(NAMED[S.focus].n) ? '✓ ' + NAMED[S.focus].n : '✦ UNFOUND'}</text>
-        <text x="790" y="432" class="tiny">SCROLL TO FOCUS</text>`;
+        <!-- focus knob: a slider -->
+        <g id="pKnob" class="scope-obj">
+          <rect class="hit" x="${KX - 50}" y="${KY - 50}" width="100" height="100"/>
+          <path d="${ticks}" stroke-width="1"/>
+          <circle cx="${KX}" cy="${KY}" r="30" fill="#000"/>
+          <path id="pPointer" d="M${KX} ${KY} V${KY - 24}" stroke-width="3" style="transform-origin:${KX}px ${KY}px"/>
+          <circle cx="${KX}" cy="${KY}" r="4" class="pfill" stroke="none"/>
+        </g>
+        <text x="${KX}" y="${KY + 68}" text-anchor="middle" class="tiny">FOCUS · SLIDER</text>
+        <text id="pFocus" x="${KX}" y="${KY + 86}" text-anchor="middle" class="small"></text>
+        <text id="pLayer" x="${KX}" y="${KY + 104}" text-anchor="middle" class="tiny"></text>`;
       q('#stepBack').addEventListener('click', close);
-      qa('.flt').forEach(g => g.addEventListener('click', () => setFilter(+g.dataset.i)));
-      q('#focusDown').addEventListener('click', () => setFocus(S.focus - 1));
-      q('#focusUp').addEventListener('click', () => setFocus(S.focus + 1));
+      q('#pWheel').addEventListener('click', e => { const l = e.target.closest('.pl'); if (l) setFilter(+l.dataset.i); });
+      q('#pKnob').addEventListener('pointerdown', e => { knobDrag = true; knobFrom(e); e.preventDefault(); e.stopPropagation(); });
+    }
+    function knobFrom(e) {
+      const p = toSvg(e);
+      let ang = Math.atan2(p.y - KY, p.x - KX) * 180 / Math.PI + 90;
+      ang = ((ang % 360) + 360) % 360;
+      setFocus(Math.round(ang / 30) % 12);
+    }
+    function drawPanel() {
+      const ra = 20 * 60 + 41 + px / 12, dec = 45.2 - py / 40;
+      q('#pRA').textContent = `RA  ${Math.floor(ra / 60)}h ${String(Math.floor(ra % 60)).padStart(2, '0')}m`;
+      q('#pDEC').textContent = `DEC ${dec >= 0 ? '+' : '−'}${Math.floor(Math.abs(dec))}° ${String(Math.floor((Math.abs(dec) % 1) * 60)).padStart(2, '0')}'`;
+      q('#pStars').textContent = `STARS ${String(S.stars.size).padStart(2, '0')}/12`;
+      // the wheel turns the shortest way; letters stay upright; the seated lens gets the heavy stroke
+      pWheelAngle = shortest(pWheelAngle, -S.filter * 90);
+      q('#pWheel .pw-rot').style.transform = `rotate(${pWheelAngle}deg)`;
+      qa('#pWheel .pl-lbl').forEach(l => { l.style.transform = `rotate(${-pWheelAngle}deg)`; });
+      qa('#pWheel .pl').forEach((l, i) => { l.querySelector('circle').setAttribute('stroke-width', i === S.filter ? 3 : 1.5); l.setAttribute('aria-checked', i === S.filter); });
+      q('#pFilter').textContent = FILTERS[S.filter].name;
+      pKnobAngle = shortest(pKnobAngle, S.focus * 30);
+      q('#pPointer').style.transform = `rotate(${pKnobAngle}deg)`;
+      q('#pFocus').textContent = `FOCUS ${String(S.focus + 1).padStart(2, '0')}/12`;
+      q('#pLayer').textContent = `LAYER ${String(S.focus + 1).padStart(2, '0')} · ${S.stars.has(NAMED[S.focus].n) ? '✓ ' + NAMED[S.focus].n : '✦ UNFOUND'}`;
     }
 
     // ----- moving the view -----
@@ -421,12 +453,13 @@
     });
     el.addEventListener('pointermove', e => {
       pointer = { x: e.clientX, y: e.clientY };
+      if (knobDrag) { knobFrom(e); return; }
       if (!drag) return;
       const p = toSvg(e);
       px = clamp(drag.px - (p.x - drag.x), 1150); py = clamp(drag.py - (p.y - drag.y), 780);
       place(false); drawPanel();
     });
-    el.addEventListener('pointerup', () => { if (drag) { drag = null; look(); } });
+    el.addEventListener('pointerup', () => { knobDrag = false; if (drag) { drag = null; look(); } });
     svgEl.addEventListener('wheel', e => { e.preventDefault(); setFocus(S.focus + (e.deltaY > 0 ? -1 : 1)); }, { passive: false });
 
     function close() {
@@ -443,6 +476,7 @@
       return false;
     };
 
+    buildPanel();
     drawStars(); drawNamed(); drawFeatures(); drawPanel(); place(false);
   }
 

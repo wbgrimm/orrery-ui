@@ -386,6 +386,12 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 
 #scope .nstar.got .nname { opacity: 1; }
 #scope .scope-btn { cursor: pointer; }
+#scope #panel .pfill { fill: var(--filter); }
+#scope .scope-obj { cursor: pointer; }
+#scope #pKnob { cursor: grab; }
+#scope .pw-rot, #scope .pl-lbl { transform-box: view-box; transition: transform .7s cubic-bezier(.65,0,.35,1); }
+#scope #pPointer { transform-box: view-box; transition: transform .25s cubic-bezier(.33,1,.68,1); }
+#scope .pl:hover circle, #scope #pKnob:hover circle { stroke-width: 2.5; }
 #scope .scope-btn:hover text { text-decoration: underline; }
 #scope .scope-btn:hover circle { stroke-width: 2.5; }
 #scope #skyWrap { cursor: grab; }
