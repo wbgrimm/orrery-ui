@@ -532,8 +532,10 @@
     function close() {
       el.classList.add('closing');
       S.keyTrap = null;
+      cancelHold();
+      expose('view', 'SKY VIEW', { x: px, y: py, focus: S.focus });
       setTimeout(() => { el.remove(); titleEl.textContent = '── DOME ──'; }, 350);
-      sayNow('you step back from the eyepiece.');
+      sayNow('you step back from the eyepiece. the camera clicks: a plate of that view waits in the darkroom.');
     }
     S.keyTrap = e => {
       const step = e.shiftKey ? 160 : 40;
@@ -589,6 +591,55 @@
     }
     return { x: 900, y: 500 };
   }
+  // ---------- photographic plates ----------
+  // things you do expose plates (the eclipse, a telescope view, a constellation); the darkroom develops them.
+  S.exposed = {};    // kind → { kind, label, data }  (one waiting plate per kind; a newer exposure replaces it)
+  S.dry = [];        // developed plates hanging on the line
+  function expose(kind, label, data) { S.exposed[kind] = { kind, label, data }; }
+  const PCOLS = 26, PROWS = 14;
+  function plateRows(p) {
+    const g = Array.from({ length: PROWS }, () => Array(PCOLS).fill(' '));
+    const set = (c, r, ch) => { c = Math.round(c); r = Math.round(r); if (r >= 0 && r < PROWS && c >= 0 && c < PCOLS) g[r][c] = ch; };
+    if (p.kind === 'eclipse') {
+      // the moon's black disc, the corona burning around it, a few streamers
+      const rr = rng(4242);
+      for (let r = 0; r < PROWS; r++) for (let c = 0; c < PCOLS; c++) {
+        const x = (c + .5) * 7.2 - PCOLS * 3.6, y = (r + .5) * 12.4 - PROWS * 6.2, d = Math.hypot(x, y), a = Math.atan2(y, x);
+        const ray = Math.abs(Math.sin(a * 3 + 0.6)) > .82;
+        if (d < 36) continue;
+        if (d < 46) g[r][c] = rr() > .3 ? '*' : '+';
+        else if (d < (ray ? 78 : 56)) g[r][c] = rr() > .55 ? '.' : (rr() > .7 ? '+' : ' ');
+        else if (rr() > .97) g[r][c] = '·';
+      }
+    } else if (p.kind === 'view') {
+      // the stars the telescope was pointed at, as sharp as they were
+      const { x: vx, y: vy, focus } = p.data;
+      SKY.forEach(st => {
+        const dx = st.x - vx, dy = st.y - vy;
+        if (Math.abs(dx) > 250 || Math.abs(dy) > 250) return;
+        const k = Math.min(stageFor(Math.abs(focus - st.layer)), TIER_CAP[st.t]);
+        if (k === 0) return;
+        set((dx + 250) / 500 * (PCOLS - 1), (dy + 250) / 500 * (PROWS - 1), k >= 3 ? '*' : k === 2 ? '+' : '.');
+      });
+      NAMED.forEach(st => {
+        const dx = st.x - vx, dy = st.y - vy;
+        if (Math.abs(dx) <= 250 && Math.abs(dy) <= 250 && S.stars.has(st.n)) set((dx + 250) / 500 * (PCOLS - 1), (dy + 250) / 500 * (PROWS - 1), '✦');
+      });
+    } else if (p.kind === 'const') {
+      // your constellation, lines traced in dots, the loop closed
+      const P = p.data.pts, xs = P.map(q => q[0]), ys = P.map(q => q[1]);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+      const to = ([x, y]) => [2 + (x - x0) / w * (PCOLS - 5), 1 + (y - y0) / h * (PROWS - 3)];
+      P.forEach((q, i) => {
+        const [a1, b1] = to(q), [a2, b2] = to(P[(i + 1) % P.length]);
+        const n = Math.ceil(Math.hypot(a2 - a1, (b2 - b1) * 1.7));
+        for (let t = 1; t < n; t++) set(a1 + (a2 - a1) * t / n, b1 + (b2 - b1) * t / n, '.');
+      });
+      P.forEach(q => { const [a, b] = to(q); set(a, b, '*'); });
+    }
+    return g.map(r => r.join(''));
+  }
+
   // posters saved before this existed get a spot once
   if (S.poster && !S.poster.sky) { S.poster.sky = pickSkySpot(); store.set('poster', S.poster); }
   const CATALOGS = ['SUMMER', 'ORION', 'DIPPER', 'CASSIOPEIA'];
@@ -1054,6 +1105,7 @@
           if (!v) { say('the page is blank.'); return; }
           S.poster = { name: v, pts: S.path.map(i => [CHART[i][1], CHART[i][2]]), sky: pickSkySpot() };
           store.set('poster', S.poster);
+          expose('const', v, { pts: S.poster.pts });
           paper.classList.add('filed');
           tw.blur();
           after(() => {
@@ -1071,7 +1123,9 @@
     // ------------------------------------------------ DARKROOM
     darkroom: {
       title: 'DARKROOM',
-      arrive: () => 'a single safelight. glass plates waiting to be developed.',
+      arrive: () => Object.keys(S.exposed).length
+        ? 'a single safelight. ' + (Object.keys(S.exposed).length === 1 ? 'one exposed plate waits' : Object.keys(S.exposed).length + ' exposed plates wait') + ' in the rack.'
+        : 'a single safelight. the plate rack is empty: nothing has been exposed yet.',
       draw() {
         return `
         <path d="M40 520 H920"/>
@@ -1079,58 +1133,97 @@
         <path d="M455 40 H505 L494 70 H466 Z" class="solid"/>
         <circle cx="480" cy="92" r="70" fill="url(#dots2)" class="glow" stroke="none"/>
         <path d="M120 380 H840 M140 380 V520 M820 380 V520"/>
-        <g id="plates" class="hot obj" data-label="glass plates · slide one into the developer">
-          ${hit(170, 320, 110, 60)}
-          ${[0, 1, 2, 3, 4, 5].map(i => `<rect x="${180 + i}" y="${370 - i * 6}" width="90" height="5" fill="#000"/>`).join('')}
-          ${T(196, 400, 'PLATES', 'class="tiny"')}
-        </g>
-        <rect id="moving" class="moving" x="180" y="368" width="90" height="5" fill="#000" opacity="0"/>
+        <!-- the drying line -->
+        <path d="M610 110 H910" stroke-width="1"/>
+        ${T(612, 102, 'DRYING', 'class="tiny"')}
+        <g id="line"></g>
+        <!-- the rack: one slot per exposed plate -->
+        <path d="M160 300 V376 M280 300 V376" class="faint"/>
+        ${T(164, 296, 'EXPOSED PLATES', 'class="tiny"')}
+        <g id="rack"></g>
+        <rect id="moving" class="moving" x="170" y="300" width="100" height="18" fill="#000" opacity="0" pointer-events="none"/>
         <rect x="390" y="355" width="180" height="25" fill="#000"/>
         ${T(398, 398, 'DEVELOPER', 'class="tiny"')}
         <text id="swirl" x="480" y="372" text-anchor="middle" class="small"></text>
         <path d="M400 355 L380 320 M560 355 L580 320" class="faint dash"/>
         <rect x="370" y="130" width="220" height="190" fill="#000"/>
-        ${T(372, 124, 'PLATE', 'class="tiny"')}
+        <text id="plateName" x="372" y="124" class="tiny">PLATE</text>
         <g id="rows"></g>
         ${['DEV', 'FIX', 'STOP'].map((b, i) => `<rect x="${672 + i * 46}" y="322" width="28" height="56"/><rect x="${680 + i * 46}" y="308" width="12" height="14"/>${T(672 + i * 46, 396, b, 'class="tiny"')}`).join('')}
         ${nav('dome', 'door to the dome', `<rect x="50" y="420" width="55" height="100"/><circle cx="95" cy="472" r="3" class="solid"/>${T(46, 410, '← DOME', 'class="small"')}`, [40, 396, 80, 124])}`;
       },
       bind() {
         let busy = false;
-        const ROWS = 14, COLS = 26;
-        $('#plates').addEventListener('click', () => {
+        const GLYPH = { eclipse: '●', view: '✦', const: '⋆' };
+        function renderRack() {
+          const plates = Object.values(S.exposed);
+          if (!plates.length) {
+            $('#rack').innerHTML = `<g class="hot obj disabled" id="rackEmpty" data-label="plate rack · empty">${hit(160, 300, 120, 80)}
+              ${T(220, 342, 'NO EXPOSED PLATES', 'class="tiny" text-anchor="middle"')}</g>`;
+            $('#rackEmpty').addEventListener('click', () => {
+              identify('progress', 'disabled: nothing to develop');
+              say('no exposed plates. expose something first: the sky, an eclipse, a constellation.');
+            });
+            return;
+          }
+          $('#rack').innerHTML = plates.map((p, i) => `
+            <g class="hot obj slide" data-k="${p.kind}" data-label="exposed plate · ${esc(p.label.toLowerCase())} · develop it">
+              ${hit(166, 300 + i * 26, 108, 24)}
+              <rect x="170" y="${302 + i * 26}" width="100" height="18" fill="#000"/>
+              ${T(178, 315 + i * 26, p.label, 'class="tiny"')}
+            </g>`).join('');
+          $$('.slide').forEach(g => g.addEventListener('click', () => develop(g.dataset.k, +[...$$('.slide')].indexOf(g))));
+        }
+        function renderLine() {
+          $('#line').innerHTML = S.dry.map((p, i) => {
+            const x = 620 + i * 96;
+            return `<path d="M${x + 27} 110 V122" stroke-width="1"/><rect x="${x + 22}" y="106" width="10" height="8" class="solid"/>
+              <rect x="${x}" y="122" width="54" height="40" fill="#000"/>
+              ${T(x + 27, 148, GLYPH[p.kind], 'text-anchor="middle"')}
+              ${T(x + 27, 178, p.label, 'class="tiny" text-anchor="middle"')}`;
+          }).join('');
+        }
+        renderRack(); renderLine();
+
+        function develop(kind, slot) {
           identify('progress');
           if (busy) { say('one plate at a time.'); return; }
+          const p = S.exposed[kind]; if (!p) return;
           busy = true;
+          delete S.exposed[kind];
+          renderRack();
           $('#rows').innerHTML = '';
+          $('#plateName').textContent = 'PLATE · ' + p.label;
           const mv = $('#moving');
+          mv.setAttribute('y', 302 + slot * 26);
           mv.setAttribute('opacity', 1);
-          requestAnimationFrame(() => { mv.style.transform = 'translate(255px, -4px)'; });
-          say('you slide a plate into the developer.');
-          // indeterminate: the fixer swirls
+          requestAnimationFrame(() => { mv.style.transform = `translate(240px, ${55 - slot * 26}px)`; });
+          say(`you slide the ${p.label.toLowerCase()} plate into the developer.`);
+          // indeterminate: the developer swirls while the image hasn't started to show
           const sw = ['~ ≈ ~ ≈ ~', '≈ ~ ≈ ~ ≈', '· ~ ≈ ~ ·', '~ · ~ · ~'];
           let k = 0;
           const swirl = setInterval(() => { const el = $('#swirl'); if (!el) return clearInterval(swirl); el.textContent = sw[k++ % sw.length]; }, 160);
           cleanups.push(() => clearInterval(swirl));
-          const r = rng(Date.now() & 0xffff);
+          const rows = plateRows(p);
           after(() => {
             clearInterval(swirl); $('#swirl').textContent = '';
             mv.setAttribute('opacity', 0); mv.style.transform = '';
+            // determinate: the image comes up one row at a time
             let row = 0;
-            (function develop() {
-              let line = '';
-              for (let c = 0; c < COLS; c++) { const v = r(); line += v > .96 ? '*' : v > .92 ? '+' : v > .82 ? '.' : v > .78 ? '·' : ' '; }
-              $('#rows').insertAdjacentHTML('beforeend', `<text x="382" y="${152 + row * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(line)}</text>`);
+            (function next() {
+              $('#rows').insertAdjacentHTML('beforeend', `<text x="382" y="${152 + row * 12.4}" class="small" xml:space="preserve" style="white-space:pre">${esc(rows[row])}</text>`);
               row++;
-              if (row < ROWS) after(develop, 300);
+              if (row < PROWS) after(next, 280);
               else {
                 busy = false;
-                say('the plate clears. a night sky, fixed in glass.');
-                after(() => recover('progress', 480, 340), 500);
+                S.dry = S.dry.filter(d => d.kind !== p.kind).concat({ kind: p.kind, label: p.label }).slice(-3);
+                renderLine();
+                say(`the plate clears: ${p.kind === 'eclipse' ? 'the black disc and its corona' : p.kind === 'view' ? 'the stars you were pointed at' : 'your constellation, ' + p.label.toLowerCase()}. it goes up on the line to dry.`);
+                after(() => recover('progress', null, null), 500);
               }
             })();
           }, 1300);
-        });
+        }
       }
     },
 
@@ -1255,16 +1348,17 @@
             deciding = true;
             if (kind === 'observe') {
               $('#glass').style.transform = 'translate(105px, -190px)';
-              say('you raise the smoked glass. the corona burns white around the black disc.');
+              expose('eclipse', 'ECLIPSE');
+              say('you raise the smoked glass. the corona burns white around the black disc, and the mast camera catches it: a plate waits in the darkroom.');
             } else {
               $('#eye').textContent = '(—)';
               $('#ovl').setAttribute('opacity', '1');
-              say('you close your eyes. it passes without you.');
+              say('you close your eyes. it passes without you, and nothing is kept.');
             }
             after(() => {
               const m = $('#modal'); if (m) m.remove();
               modalOpen = false; S.keyTrap = null;
-              say(kind === 'observe' ? 'you watched the whole thing. the light comes back.' : 'you open your eyes. the moon is ordinary again.');
+              say(kind === 'observe' ? 'the light comes back. the eclipse is on a plate now.' : 'you open your eyes. the moon is ordinary again.');
               recover('modal', 170, 172);
             }, 2200);
           }

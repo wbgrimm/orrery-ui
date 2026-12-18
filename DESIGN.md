@@ -145,15 +145,20 @@ Each entry gives the object, how the interaction plays, how the component's **st
 
 ### 9. Modal → Eclipse
 *Roof (seen from the dome too, if the shutter is open)*
-- **Interaction:** click the moon. The earth's shadow slides across it and everything else goes dark; nothing else can be touched. You answer by acting: raise the **smoked glass** in front of it to observe, or **close your eyes** (Esc). Either one ends it.
-- **States:** overlay = totality · focus trap = you can't leave the corona · dismiss = the light returns.
+- **Interaction:** click the moon. The earth's shadow slides across it and everything else goes dark; nothing else can be touched. You answer by acting, and the two answers are **confirm and cancel**:
+  - **Confirm: raise the smoked glass.** You watch the corona, and the camera on the weather mast catches it: **a plate of the eclipse is exposed** and waits in the darkroom.
+  - **Cancel: close your eyes** (or Esc). It passes without you, and nothing is kept.
+- **States:** overlay = totality · focus trap = you can't leave the corona · confirm keeps a record · cancel dismisses.
 - **Docs footnote:** *"Overlay opacity 0.86: totality."*
 
-### 10. Progress bar → Developing a photographic plate
+### 10. Progress bar → Developing photographic plates
 *Darkroom*
-- **Interaction:** slide a glass plate into the developer tray. An image of the night sky appears row by row in ASCII, top to bottom. The plate *is* the progress bar; there's no separate bar.
-- **States:** indeterminate = the developer swirling in the tray · determinate = rows filled / total · complete = a finished star field.
-- **Docs footnote:** *"Progress fills in rows, the way the plate developed."*
+- **Interaction:** what you do around the observatory **exposes plates**: confirming the eclipse, stepping back from the telescope (a plate of the view you were pointed at), naming a constellation. They wait in the darkroom's rack, labeled (ECLIPSE, SKY VIEW, your constellation's name). Slide one into the developer:
+  - **Indeterminate:** the developer swirls while nothing has shown yet.
+  - **Determinate:** the actual image comes up one row at a time in ASCII: the eclipse's black disc and corona, the real stars from the telescope's view (as sharp as they were, your caught stars marked ✦), or your constellation's closed shape.
+  - **Complete:** the plate goes up on the drying line.
+- **States:** disabled = the rack is empty ("no exposed plates. expose something first") · indeterminate · determinate · complete.
+- **Docs footnote:** *"Progress fills by row, the way the plates developed."*
 
 ---
 

@@ -61,15 +61,15 @@ ORRERY.components = [
   {
     id: 'modal', n: '09', name: 'Modal', object: 'Eclipse', job: 'Stop everything until you answer.',
     room: 'roof', where: 'the roof', rest: 'full', act: 'totality',
-    states: [['full', 'closed'], ['totality', 'open · everything stops'], ['observe', 'answer · smoked glass'], ['eyes', 'dismiss · eyes closed (esc)']],
-    specs: [['overlay', '0.86'], ['focus', 'trapped'], ['answer', 'raise glass / close eyes'], ['escape', 'Esc closes your eyes']],
+    states: [['full', 'closed'], ['totality', 'open · everything stops'], ['observe', 'confirm · something is kept'], ['eyes', 'cancel · nothing kept (esc)']],
+    specs: [['overlay', '0.86'], ['focus', 'trapped'], ['confirm', 'raise the smoked glass'], ['cancel', 'close your eyes · Esc'], ['result', 'confirm keeps a record']],
     note: 'Overlay opacity 0.86: totality.'
   },
   {
-    id: 'progress', n: '10', name: 'Progress bar', object: 'Photographic plate', job: 'Show how far along something is.',
+    id: 'progress', n: '10', name: 'Progress bar', object: 'Photographic plates', job: 'Show how far along something is.',
     room: 'darkroom', where: 'the darkroom', rest: 'half', act: 'swirl',
-    states: [['swirl', 'indeterminate'], ['half', 'determinate · 4/8'], ['done', 'complete']],
-    specs: [['fill', 'by row, top down'], ['step', 'one row at a time'], ['indeterminate', 'developer swirls']],
+    states: [['empty', 'disabled · nothing to develop'], ['swirl', 'indeterminate · working'], ['half', 'determinate · 4/8'], ['done', 'complete · hung to dry']],
+    specs: [['source', 'plates you exposed'], ['indeterminate', 'developer swirls'], ['determinate', 'one row at a time'], ['complete', 'hung on the line']],
     note: 'Progress fills by row, the way the plates developed.'
   }
 ];

@@ -156,7 +156,11 @@ window.ORRERY = window.ORRERY || {};
 
     // 10 PROGRESS — a photographic plate developing row by row
     progress(state = 'half') {
-      const n = { empty: 0, swirl: 0, half: 4, done: 8 }[state] ?? 4;
+      if (state === 'empty') return svg(`
+        <rect x="40" y="14" width="120" height="96" class="bgf"/><rect x="40" y="14" width="120" height="96" fill="${DITHER}" stroke="none"/><rect x="40" y="14" width="120" height="96"/>
+        <rect x="56" y="118" width="88" height="14" class="bgf"/><rect x="56" y="118" width="88" height="14"/>
+        ${T(100, 152, 'NO EXPOSED PLATES', 'class="lbl cap" text-anchor="middle"')}`);
+      const n = { swirl: 0, half: 4, done: 8 }[state] ?? 4;
       const rows = PLATE.slice(0, n).map((r, i) => `<text x="46" y="${30 + i * 10}" class="lbl" xml:space="preserve">${esc(r)}</text>`).join('');
       return svg(`
         <rect x="40" y="14" width="120" height="96" class="bgf"/><rect x="40" y="14" width="120" height="96"/>
